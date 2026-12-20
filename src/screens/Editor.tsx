@@ -1,9 +1,11 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { galleryOf, MAX_MEDIA_PER_STOP, newId, normalizeLegs, TRANSPORTS, type Stop, type StopMedia, type Transport, type Trip } from '../model/types'
 import { deleteBlob, getBlob, getTrip, saveTrip } from '../storage/db'
 import { go, href } from '../router'
 import { distanceKm } from '../geo/geo'
+import { roadProfile, routeKey } from '../geo/roads'
+import { useRoadRoutes } from '../geo/useRoadRoutes'
 import { elevationOf, searchPlaces, type Place } from '../geo/search'
 import { EditorMap } from '../components/EditorMap'
 import { Icon, TransportIcon } from '../components/Icons'
@@ -145,9 +147,11 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
     if (missing) go({ name: 'home' }, true)
   }, [missing])
 
+  const update = useCallback((fn: (tr: Trip) => Trip) => setTrip((tr) => (tr ? fn(tr) : tr)), [])
+  const roads = useRoadRoutes(trip ?? undefined, update)
+
   if (!trip) return null
 
-  const update = (fn: (tr: Trip) => Trip) => setTrip((tr) => (tr ? fn(tr) : tr))
   const setStops = (stops: Stop[], legs = trip.legs) =>
     update((tr) => ({ ...tr, stops, legs: normalizeLegs(stops, legs, legs[legs.length - 1]?.transport ?? 'plane') }))
 
@@ -360,7 +364,33 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                       ))}
                     </select>
                   </label>
-                  <span className="km">{Math.round(distanceKm(s.coord, trip.stops[i + 1].coord)).toLocaleString()} km</span>
+                  {roadProfile(trip.legs[i]?.transport ?? 'plane') && (() => {
+                    const leg = trip.legs[i]
+                    const prof = roadProfile(leg.transport)!
+                    const st = roads[routeKey(s.coord, trip.stops[i + 1].coord, prof)]
+                    const on = !leg.straight
+                    return (
+                      <button
+                        type="button"
+                        className={'chip road' + (on ? ' on' : '')}
+                        aria-pressed={on}
+                        title={on && st === 'fail' ? t('editor.leg.road.fail') : undefined}
+                        onClick={() => update((tr) => ({ ...tr, legs: tr.legs.map((l, j) => (j === i ? { ...l, straight: on ? true : undefined } : l)) }))}
+                      >
+                        <Icon name="route" />
+                        <span>{on && st === 'loading' ? t('editor.leg.road.loading') : prof === 'foot' ? t('editor.leg.road.trail') : t('editor.leg.road')}</span>
+                        {on && st === 'fail' && <span aria-hidden="true">!</span>}
+                      </button>
+                    )
+                  })()}
+                  <span className="km">
+                    {Math.round(
+                      !trip.legs[i]?.straight && trip.legs[i]?.route?.km && roadProfile(trip.legs[i].transport)
+                        ? trip.legs[i].route!.km!
+                        : distanceKm(s.coord, trip.stops[i + 1].coord),
+                    ).toLocaleString()}{' '}
+                    km
+                  </span>
                 </div>
               )}
             </li>

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { cloudEnabled } from './config'
 import { firebase } from './firebase'
 import { syncAll, watchLocal, type SyncState } from './sync'
+import { listTrips } from '../storage/db'
 
 export interface Account {
   uid: string
@@ -22,6 +23,8 @@ interface AuthValue {
   sync: SyncState
   syncNow: () => Promise<void>
   signInGoogle: () => Promise<void>
+  /** Erro do login que voltou por redirecionamento (navegador sem janelas). */
+  redirectError: unknown
   signInEmail: (email: string, password: string) => Promise<void>
   signUpEmail: (email: string, password: string, name: string) => Promise<void>
   resetPassword: (email: string) => Promise<void>
@@ -38,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false)
   const [sync, setSync] = useState<SyncState>({ status: 'idle' })
   const accountRef = useRef<Account | null>(null)
+  const [redirectError, setRedirectError] = useState<unknown>(null)
 
   useEffect(() => {
     if (!cloudEnabled) return
@@ -45,6 +49,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let alive = true
     firebase().then(({ auth, A }) => {
       if (!alive) return
+      // Volta do login por redirecionamento: mostra o erro, se houver.
+      A.getRedirectResult(auth).catch((e) => alive && setRedirectError(e))
       stop = A.onAuthStateChanged(auth, (u) => {
         if (!u) {
           // Visitante anônimo: só para contar quem está online (nenhum dado pessoal).
@@ -104,6 +110,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const count = await syncAll(a.uid)
       setSync({ status: 'idle', at: Date.now(), count })
+      // Quantos roteiros a conta tem (para o painel do admin).
+      const { db, F } = await firebase()
+      const n = (await listTrips().catch(() => [])).length
+      await F.updateDoc(F.doc(db, 'users', a.uid), { tripCount: n, lastSeen: F.serverTimestamp() }).catch(() => {})
     } catch {
       setSync({ status: 'error', at: Date.now() })
     }
@@ -120,15 +130,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { db, F } = await firebase()
       const ref = F.doc(db, 'users', account.uid)
       const snap = await F.getDoc(ref).catch(() => null)
+      // Nome, e-mail e foto para o painel do admin (cortados no tamanho que as regras aceitam).
+      const profile: Record<string, string> = {}
+      if (account.name) profile.name = account.name.slice(0, 120)
+      if (account.email) profile.email = account.email.slice(0, 200)
+      if (account.photo?.startsWith('https://') && account.photo.length <= 600) profile.photo = account.photo
       if (snap && !snap.exists()) {
         await F.setDoc(ref, {
           createdAt: F.serverTimestamp(),
           lastSeen: F.serverTimestamp(),
           lastLogin: F.serverTimestamp(),
           provider: account.provider ?? 'password',
+          ...profile,
         }).catch(() => {})
       } else if (snap) {
-        await F.updateDoc(ref, { lastLogin: F.serverTimestamp(), lastSeen: F.serverTimestamp() }).catch(() => {})
+        await F.updateDoc(ref, { lastLogin: F.serverTimestamp(), lastSeen: F.serverTimestamp(), ...profile }).catch(() => {})
       }
       const admin = await F.getDoc(F.doc(db, 'admins', account.uid)).catch(() => null)
       if (alive) setIsAdmin(!!admin?.exists())
@@ -151,9 +167,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin,
       sync,
       syncNow,
+      redirectError,
       signInGoogle: () =>
         withSdk(async ({ auth, A }) => {
-          await A.signInWithPopup(auth, new A.GoogleAuthProvider())
+          const provider = new A.GoogleAuthProvider()
+          setRedirectError(null)
+          try {
+            await A.signInWithPopup(auth, provider)
+          } catch (e) {
+            // Navegadores dentro de apps bloqueiam a janela: faz o login na mesma aba.
+            const code = (e as { code?: string })?.code ?? ''
+            if (/popup-blocked|operation-not-supported|web-storage-unsupported|internal-error/.test(code)) {
+              await A.signInWithRedirect(auth, provider)
+              return
+            }
+            throw e
+          }
         }),
       signInEmail: (email, password) =>
         withSdk(async ({ auth, A }) => {
@@ -169,7 +198,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       resetPassword: (email) => withSdk(({ auth, A }) => A.sendPasswordResetEmail(auth, email)),
       signOut: () => withSdk(({ auth, A }) => A.signOut(auth)),
     }
-  }, [ready, account, isAdmin, sync, syncNow])
+  }, [ready, account, isAdmin, sync, syncNow, redirectError])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
@@ -190,5 +219,14 @@ export function authErrorKey(e: unknown): string {
   if (code.includes('popup-closed') || code.includes('cancelled-popup')) return 'account.error.cancelled'
   if (code.includes('too-many-requests')) return 'account.error.tooMany'
   if (code.includes('network')) return 'account.error.network'
+  if (code.includes('popup-blocked') || code.includes('operation-not-supported') || code.includes('web-storage-unsupported') || code.includes('disallowed'))
+    return 'account.error.browser'
+  if (code.includes('unauthorized-domain')) return 'account.error.domain'
   return 'account.error.generic'
+}
+
+/** Código curto do erro (ex.: auth/popup-blocked), para mostrar junto da mensagem. */
+export function authErrorCode(e: unknown): string | undefined {
+  const code = (e as { code?: string })?.code
+  return typeof code === 'string' && /^[a-z]+\/[a-z-]{1,60}$/.test(code) ? code : undefined
 }

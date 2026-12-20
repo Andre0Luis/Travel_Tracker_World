@@ -10,7 +10,7 @@ function toGeo(trip: Trip) {
   const lines = coords.slice(1).map((c, i) => ({
     type: 'Feature' as const,
     properties: {},
-    geometry: { type: 'LineString' as const, coordinates: legPath(coords[i], c, trip.legs[i]?.transport ?? 'plane') },
+    geometry: { type: 'LineString' as const, coordinates: legPath(coords[i], c, trip.legs[i]?.transport ?? 'plane', trip.legs[i]) },
   }))
   const points = coords.map((c, i) => ({
     type: 'Feature' as const,

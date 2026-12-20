@@ -1,8 +1,32 @@
 import { boundsOf, legPath, unwrap } from '../geo/geo'
+import { useEffect, useState } from 'react'
 import type { Trip } from '../model/types'
 
-/** Miniatura leve do roteiro, sem carregar o mapa. */
+/** Miniatura com o mapa de verdade; o desenho simples aparece enquanto ela carrega. */
 export function TripThumb({ trip }: { trip: Trip }) {
+  const [url, setUrl] = useState<string>()
+  useEffect(() => {
+    let alive = true
+    let made: string | undefined
+    import('../map/snapshot')
+      .then(({ tripSnapshot }) => tripSnapshot(trip))
+      .then((u) => {
+        made = u
+        if (alive) setUrl(u)
+        else if (u) URL.revokeObjectURL(u)
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+      if (made) URL.revokeObjectURL(made)
+    }
+  }, [trip])
+  if (url) return <img src={url} alt="" width={640} height={360} />
+  return <SketchThumb trip={trip} />
+}
+
+/** Miniatura leve do roteiro, sem carregar o mapa. */
+function SketchThumb({ trip }: { trip: Trip }) {
   const W = 320
   const H = 180
   const coords = unwrap(trip.stops.map((s) => s.coord))
@@ -12,7 +36,7 @@ export function TripThumb({ trip }: { trip: Trip }) {
         <rect width={W} height={H} fill="#CFEAEC" />
       </svg>
     )
-  const paths = coords.slice(1).map((c, i) => legPath(coords[i], c, trip.legs[i]?.transport ?? 'plane'))
+  const paths = coords.slice(1).map((c, i) => legPath(coords[i], c, trip.legs[i]?.transport ?? 'plane', trip.legs[i]))
   const b = boundsOf(paths.length ? paths.flat() : coords)
   const pad = 26
   const sx = (W - pad * 2) / Math.max(0.01, b.maxLng - b.minLng)

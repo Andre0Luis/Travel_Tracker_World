@@ -182,8 +182,12 @@ function drawVehicle(ctx: CanvasRenderingContext2D, st: FrameState, env: Overlay
   }
   const size = unit * (v.transport === 'plane' ? 24 : v.transport === 'walk' || v.transport === 'bike' ? 17 : 21)
   const lift = v.altitude * unit * 7
-  const scale = 1 + v.altitude * 0.28
+  const pop = easeOutBack(v.pop)
+  const scale = (1 + v.altitude * 0.28) * pop
   const t = st.t
+  if (pop <= 0.01) return
+
+  drawTrailFx(ctx, v, env, unit, lift, size)
 
   // Sombra: no chão, se afasta e clareia quando o avião sobe.
   ctx.save()
@@ -216,18 +220,28 @@ function drawVehicle(ctx: CanvasRenderingContext2D, st: FrameState, env: Overlay
       bob = Math.sin(t * 3.2) * unit * 0.35
       rot = Math.sin(t * 2.1) * 0.05
       break
-    case 'plane':
+    case 'plane': {
       bob = Math.sin(t * 2.4) * unit * 0.25 * (0.4 + v.altitude)
-      rot = Math.sin(t * 1.7) * 0.025
+      // Inclina nas curvas da tela (banking), além de um balanço leve.
+      const a1 = Math.atan2(pos.y - a.y, pos.x - a.x)
+      const a2 = Math.atan2(b.y - pos.y, b.x - pos.x)
+      let turn = a2 - a1
+      if (turn > Math.PI) turn -= Math.PI * 2
+      if (turn < -Math.PI) turn += Math.PI * 2
+      rot = Math.max(-0.14, Math.min(0.14, turn * 1.5)) * (mirror ? -1 : 1) + Math.sin(t * 1.7) * 0.02
       break
+    }
     case 'walk':
       bob = -Math.abs(Math.sin(t * Math.PI * 3)) * unit * 0.4
       break
     case 'bike':
       bob = Math.sin(t * 9) * unit * 0.12
       break
-    default:
-      bob = Math.sin(t * 14) * unit * 0.12
+    default: {
+      // Suspensão: tremidinha da estrada e um leve balanço da carroceria.
+      bob = (Math.sin(t * 14) * 0.12 + Math.sin(t * 5.3) * 0.08) * unit
+      rot = Math.sin(t * 4.1) * 0.012
+    }
   }
   ctx.save()
   ctx.translate(pos.x, pos.y - lift + bob)
@@ -235,6 +249,75 @@ function drawVehicle(ctx: CanvasRenderingContext2D, st: FrameState, env: Overlay
   ctx.scale((mirror ? -1 : 1) * scale, scale)
   // Âncora: base do veículo (~80% da altura da imagem) no ponto da rota.
   ctx.drawImage(img, -size / 2, -size * 0.8, size, size)
+  ctx.restore()
+}
+
+const easeOutBack = (x: number) => {
+  if (x >= 1) return 1
+  if (x <= 0) return 0
+  const c = 1.9
+  return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
+}
+
+/** Rastro do avião, esteira do barco e poeira dos veículos por terra. */
+function drawTrailFx(
+  ctx: CanvasRenderingContext2D,
+  v: NonNullable<FrameState['vehicle']>,
+  env: OverlayEnv,
+  unit: number,
+  lift: number,
+  size: number,
+) {
+  const pts = v.trail.map((c) => env.project(c))
+  const pos = env.project(v.coord)
+  ctx.save()
+  ctx.lineCap = 'round'
+  if (v.transport === 'plane' && v.altitude > 0.05) {
+    // Rastro de condensação: some aos poucos atrás do avião.
+    let prev = { x: pos.x, y: pos.y - lift * 0.9 }
+    pts.forEach((p, i) => {
+      const q = { x: p.x, y: p.y - lift * 0.9 }
+      ctx.globalAlpha = 0.55 * v.altitude * (1 - i / pts.length) * v.pop
+      ctx.strokeStyle = '#FFFFFF'
+      ctx.lineWidth = unit * (0.9 - i * 0.06)
+      ctx.beginPath()
+      ctx.moveTo(prev.x, prev.y)
+      ctx.lineTo(q.x, q.y)
+      ctx.stroke()
+      prev = q
+    })
+  } else if (v.transport === 'boat') {
+    // Esteira em V.
+    const tail = pts[3] ?? pts[pts.length - 1]
+    const dx = pos.x - tail.x
+    const dy = pos.y - tail.y
+    const len = Math.hypot(dx, dy) || 1
+    const nx = (-dy / len) * size * 0.28
+    const ny = (dx / len) * size * 0.28
+    ctx.strokeStyle = '#FFFFFF'
+    ctx.lineWidth = unit * 0.5
+    ctx.globalAlpha = 0.6 * v.pop
+    for (const sgn of [1, -1]) {
+      ctx.beginPath()
+      ctx.moveTo(pos.x, pos.y)
+      ctx.lineTo(tail.x + nx * sgn, tail.y + ny * sgn)
+      ctx.stroke()
+    }
+  } else if (v.transport !== 'walk' && v.transport !== 'train') {
+    // Poeira: nuvenzinhas que crescem e somem atrás das rodas.
+    const phase = (v.progress * 400) % 1
+    for (let i = 0; i < 5; i++) {
+      const k = (i + phase) / 5
+      const idx = Math.min(pts.length - 1, Math.floor(k * pts.length))
+      const p = pts[idx]
+      const r = unit * (0.5 + k * 1.6) * (v.transport === 'bike' ? 0.6 : 1)
+      ctx.globalAlpha = 0.28 * (1 - k) * v.pop
+      ctx.fillStyle = env.dark ? '#cbd5e1' : '#e7dcc8'
+      ctx.beginPath()
+      ctx.arc(p.x + Math.sin(i * 7.3) * unit * 0.6, p.y + size * 0.08 - k * unit, r, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
   ctx.restore()
 }
 

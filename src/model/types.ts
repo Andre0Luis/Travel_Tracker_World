@@ -58,6 +58,10 @@ export function migrateTrip(t: Trip): Trip {
 export interface Leg {
   /** Transporte usado para chegar à parada de mesmo índice + 1. */
   transport: Transport
+  /** Por terra: true = linha curva em vez da estrada real. */
+  straight?: boolean
+  /** Estrada calculada (OSRM), guardada para funcionar offline. */
+  route?: { key: string; line: string; km?: number }
 }
 
 export type MapStyleId = 'light' | 'dark' | 'colorful'
@@ -69,6 +73,8 @@ export interface TripStyle {
   /** Multiplicador de velocidade: 0.5 lento, 1 normal, 2 rápido. */
   speed: number
   aspect: AspectId
+  /** Relevo: sombra nas montanhas e câmera inclinada em 3D nas paradas de montanha. */
+  relief?: boolean
 }
 
 export interface Trip {

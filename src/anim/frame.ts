@@ -5,6 +5,9 @@ import type { Timeline } from './timeline'
 export interface Camera {
   center: LngLat
   zoom: number
+  /** Inclinação em graus (0 = de cima). */
+  pitch?: number
+  bearing?: number
 }
 
 export interface FrameState {
@@ -22,6 +25,10 @@ export interface FrameState {
     progress: number
     /** 0 no chão, 1 no ponto mais alto (só avião). */
     altitude: number
+    /** 0..1: o veículo surge na partida e some na chegada. */
+    pop: number
+    /** Pontos atrás do veículo (do mais perto ao mais longe), para rastro e poeira. */
+    trail: LngLat[]
   }
   /** Paradas já alcançadas (o pino aparece). */
   reached: number
@@ -43,6 +50,29 @@ export const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x +
 const easeOut = (x: number) => 1 - (1 - x) ** 3
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u
 const lerpLL = (a: LngLat, b: LngLat, u: number): LngLat => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)]
+
+/** Decolagem rápida, cruzeiro e pouso (em vez de um arco contínuo). */
+export function flightAltitude(p: number): number {
+  const climb = 0.22
+  if (p < climb) return easeInOut(p / climb)
+  if (p > 1 - climb) return easeInOut((1 - p) / climb)
+  return 1
+}
+
+/** Direção estável (janela maior em estradas sinuosas) e pontos do rastro. */
+function vehicleExtras(line: Parameters<typeof pointAt>[0], transport: Transport, p: number) {
+  const winding = line.pts.length > 80
+  const back = winding ? 0.03 : 0.015
+  const fwd = winding ? 0.05 : 0.03
+  const trailLen = transport === 'plane' ? 0.1 : transport === 'boat' ? 0.04 : 0.025
+  const trail: LngLat[] = []
+  for (let k = 1; k <= 8; k++) trail.push(pointAt(line, Math.max(0, p - (trailLen * k) / 8)))
+  return {
+    behind: pointAt(line, Math.max(0, p - back)),
+    ahead: pointAt(line, Math.min(1, p + fwd)),
+    trail,
+  }
+}
 
 /** Estado completo de um instante t. Função pura: a prévia e a exportação usam a mesma. */
 export function frameAt(tl: Timeline, tRaw: number): FrameState {
@@ -74,10 +104,10 @@ export function frameAt(tl: Timeline, tRaw: number): FrameState {
       legIndex: legNow.index,
       transport: legNow.transport,
       coord,
-      behind: pointAt(legNow.line, Math.max(0, p - 0.015)),
-      ahead: pointAt(legNow.line, Math.min(1, p + 0.03)),
+      ...vehicleExtras(legNow.line, legNow.transport, p),
       progress: p,
-      altitude: legNow.transport === 'plane' ? Math.sin(Math.PI * p) : 0,
+      altitude: legNow.transport === 'plane' ? flightAltitude(p) : 0,
+      pop: clamp01(Math.min(p, 1 - p) / 0.035),
     }
   } else if (t >= tl.outroStart) {
     // Final: afasta até ver a rota inteira.
@@ -89,6 +119,14 @@ export function frameAt(tl: Timeline, tRaw: number): FrameState {
     const idx = tl.stops.findIndex((s) => t >= s.holdStart && t <= s.holdEnd)
     const s = tl.stops[Math.max(0, idx)]
     camera = { center: s.coord, zoom: s.zoom }
+    if (tl.relief && s.stop.kind === 'mountain' && idx >= 0) {
+      // Montanha: a câmera se inclina, chega mais perto e gira devagar em volta do pico.
+      const len = s.holdEnd - s.holdStart
+      const local = t - s.holdStart
+      const k = Math.min(easeInOut(clamp01(local / 0.9)), easeInOut(clamp01((len - local) / 0.7)))
+      const orbit = len > 0 ? local / len - 0.5 : 0
+      camera = { center: s.coord, zoom: Math.min(13, s.zoom + 2.2 * k), pitch: 58 * k, bearing: orbit * 24 * k }
+    }
   }
 
   // Destaque do nome e da mídia durante a parada.

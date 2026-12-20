@@ -83,6 +83,7 @@ export async function exportVideo(trip: Trip, o: ExportOptions): Promise<ExportR
     preserveDrawingBuffer: true,
     pixelRatio: pr,
     attribution: false,
+    relief: trip.style.relief !== false,
   })
 
   const out = document.createElement('canvas')

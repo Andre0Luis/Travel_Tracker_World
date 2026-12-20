@@ -44,11 +44,15 @@ export interface Timeline {
   overview: { center: LngLat; zoom: number }
   outroStart: number
   duration: number
+  /** Relevo ligado (câmera 3D nas montanhas). */
+  relief: boolean
 }
 
 export const MAX_DURATION = 60
 const INTRO = 1.4
 const HOLD = 1.5
+/** Montanha com relevo: tempo para a câmera inclinar e mostrar o pico. */
+const HOLD_PEAK = 3.2
 const SLIDE_PHOTO = 2.4
 const SLIDE_GAP = 0.15
 const OUTRO = 2.8
@@ -66,7 +70,7 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
   const legs: TimelineLeg[] = []
   for (let i = 0; i < coords.length - 1; i++) {
     const transport = trip.legs[i]?.transport ?? 'plane'
-    const line = polyline(legPath(coords[i], coords[i + 1], transport))
+    const line = polyline(legPath(coords[i], coords[i + 1], transport, trip.legs[i]))
     const bounds = boundsOf(line.pts)
     legs.push({
       index: i,
@@ -98,10 +102,12 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
       return slide
     })
   }
+  const relief = trip.style.relief !== false
   const rawSlides = trip.stops.map(slidesOf)
   const holdOf = (i: number) => {
     const sl = rawSlides[i]
     if (sl.length) return sl[sl.length - 1].end + 0.45
+    if (relief && trip.stops[i].kind === 'mountain') return HOLD_PEAK / Math.sqrt(speed)
     return i === 0 ? INTRO / speed : HOLD / Math.sqrt(speed)
   }
   // Durações brutas, depois escaladas pela velocidade e pelo limite de 60 s.
@@ -143,5 +149,5 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
     zoom: legs.length ? fitZoom(ob, vp.w, vp.h, 0.16, 9) : 6,
   }
   const outroStart = t
-  return { title: trip.title, stops, legs, overview, outroStart, duration: t + OUTRO }
+  return { title: trip.title, stops, legs, overview, outroStart, duration: t + OUTRO, relief }
 }

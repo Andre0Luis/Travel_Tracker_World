@@ -1,4 +1,4 @@
-import { DEFAULT_STYLE, MAX_MEDIA_PER_STOP, normalizeLegs, TRANSPORTS, type Stop, type StopMedia, type Transport, type Trip } from './types'
+import { DEFAULT_STYLE, MAX_MEDIA_PER_STOP, normalizeLegs, TRANSPORTS, type Leg, type Stop, type StopMedia, type Transport, type Trip } from './types'
 
 /**
  * Tudo que entra de fora (backup, nuvem) passa por aqui: só campos conhecidos,
@@ -60,6 +60,24 @@ function stop(v: unknown): Stop | undefined {
   }
 }
 
+const ROUTE_KEY_RE = /^(car|bike|foot):-?\d{1,3}\.\d{4},-?\d{1,2}\.\d{4};-?\d{1,3}\.\d{4},-?\d{1,2}\.\d{4}$/
+/** Polyline codificada: só caracteres ASCII de 63 a 126. */
+const POLYLINE_RE = /^[\x3f-\x7e]{2,8000}$/
+
+function leg(v: unknown): Leg {
+  const o = obj(v) ?? {}
+  const t = o.transport
+  const out: Leg = { transport: (TRANSPORTS as unknown[]).includes(t) ? (t as Transport) : 'plane' }
+  if (o.straight === true) out.straight = true
+  const r = obj(o.route)
+  if (r && typeof r.key === 'string' && ROUTE_KEY_RE.test(r.key) && typeof r.line === 'string' && POLYLINE_RE.test(r.line)) {
+    out.route = { key: r.key, line: r.line }
+    const km = num(r.km, 0, 50000)
+    if (km !== undefined) out.route.km = km
+  }
+  return out
+}
+
 export function sanitizeTrip(v: unknown): Trip | undefined {
   const o = obj(v)
   if (!o) return
@@ -67,10 +85,7 @@ export function sanitizeTrip(v: unknown): Trip | undefined {
   if (!tripId || !Array.isArray(o.stops)) return
   const stops = o.stops.slice(0, MAX_STOPS).map(stop).filter((s): s is Stop => !!s)
   const legsIn = Array.isArray(o.legs) ? o.legs : []
-  const legs = legsIn.map((l) => {
-    const t = obj(l)?.transport
-    return { transport: (TRANSPORTS as unknown[]).includes(t) ? (t as Transport) : 'plane' }
-  })
+  const legs = legsIn.slice(0, MAX_STOPS).map(leg)
   const st = obj(o.style) ?? {}
   const now = Date.now()
   return {
@@ -84,6 +99,7 @@ export function sanitizeTrip(v: unknown): Trip | undefined {
       map: st.map === 'dark' || st.map === 'colorful' || st.map === 'light' ? st.map : DEFAULT_STYLE.map,
       routeColor: typeof st.routeColor === 'string' && COLOR_RE.test(st.routeColor) ? st.routeColor : DEFAULT_STYLE.routeColor,
       speed: num(st.speed, 0.25, 4) ?? DEFAULT_STYLE.speed,
+      relief: st.relief === false ? false : true,
       aspect: st.aspect === '1:1' ? '1:1' : '9:16',
     },
     source: o.source === 'google' ? 'google' : 'manual',
