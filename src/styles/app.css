@@ -2535,3 +2535,22 @@ button.link {
     display: none;
   }
 }
+
+.link-media {
+  margin-top: 6px;
+}
+.link-media .media-thumb {
+  width: 56px;
+  height: 56px;
+}
+
+.link-stops li {
+  display: flex;
+  gap: 8px;
+}
+.link-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  align-items: center;
+}
