@@ -2,10 +2,12 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { useI18n } from './i18n'
 import { useRoute } from './router'
 import Home from './screens/Home'
+import { Tooltips } from './components/Tooltips'
 
 const Editor = lazy(() => import('./screens/Editor'))
 const Import = lazy(() => import('./screens/Import'))
 const About = lazy(() => import('./screens/About'))
+const Help = lazy(() => import('./screens/Help'))
 const Account = lazy(() => import('./screens/Account'))
 const Admin = lazy(() => import('./screens/Admin'))
 const CreateFromLink = lazy(() => import('./screens/CreateFromLink'))
@@ -40,6 +42,7 @@ export default function App() {
         {route.name === 'home' && <Home />}
         {route.name === 'import' && <Import />}
         {route.name === 'about' && <About />}
+        {route.name === 'help' && <Help />}
         {route.name === 'account' && <Account />}
         {route.name === 'admin' && <Admin />}
         {route.name === 'create' && <CreateFromLink query={route.query} />}
@@ -47,6 +50,7 @@ export default function App() {
         {route.name === 'worldmap' && <WorldMap />}
         {route.name === 'editor' && <Editor key={route.id} id={route.id} sheet={route.sheet} />}
       </Suspense>
+      <Tooltips />
     </>
   )
 }

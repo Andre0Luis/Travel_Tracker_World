@@ -19,6 +19,7 @@ export const CSP = [
     'https://s3.amazonaws.com',
     'https://tiles.maps.eox.at',
     'https://photon.komoot.io',
+    'https://nominatim.openstreetmap.org',
     'https://api.open-meteo.com',
     'https://routing.openstreetmap.de',
     'https://firestore.googleapis.com',

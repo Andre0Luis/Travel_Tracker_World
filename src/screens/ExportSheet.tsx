@@ -103,7 +103,7 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
                     <span className="field-label">{t('export.resolution')}</span>
                     <div className="chip-row">
                       {(['1080p', '2k'] as Resolution[]).map((r) => (
-                        <button key={r} className="chip" aria-pressed={resolution === r} onClick={() => setResolution(r)}>
+                        <button key={r} className="chip" aria-pressed={resolution === r} onClick={() => setResolution(r)} data-tip={t(`tip.res.${r}`)}>
                           {r === '2k' ? '2K' : '1080p'} · {outputSize(trip, r).W}×{outputSize(trip, r).H}
                         </button>
                       ))}

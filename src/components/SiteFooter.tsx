@@ -15,6 +15,8 @@ export function SiteFooter() {
         © {new Date().getFullYear()} André Luis Teixeira · Platform Engineer
       </p>
       <nav className="small">
+        <a href={href({ name: 'help' })}>{t('footer.help')}</a>
+        <span aria-hidden="true">·</span>
         <a href={href({ name: 'about' })}>{t('footer.about')}</a>
         <span aria-hidden="true">·</span>
         <a href="llms.txt">{t('footer.assistants')}</a>

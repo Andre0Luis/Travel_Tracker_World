@@ -217,6 +217,7 @@ export function Player({ trip }: { trip: Trip }) {
           step={0.05}
           value={time}
           aria-label="timeline"
+          data-tip={t('tip.scrub')}
           onChange={(e) => {
             timeRef.current = Number(e.target.value)
             setTime(timeRef.current)

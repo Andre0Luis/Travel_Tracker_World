@@ -9,7 +9,10 @@ const CREDITS: [string, string][] = [
   ['OpenFreeMap', 'https://openfreemap.org'],
   ['MapLibre', 'https://maplibre.org'],
   ['Photon (komoot)', 'https://photon.komoot.io'],
+  ['Nominatim (OpenStreetMap)', 'https://nominatim.openstreetmap.org'],
   ['Open-Meteo', 'https://open-meteo.com'],
+  ['Sentinel-2 cloudless 2016 (EOX, CC BY 4.0)', 'https://s2maps.eu'],
+  ['AWS Terrain Tiles', 'https://registry.opendata.aws/terrain-tiles/'],
   ['Lucide', 'https://lucide.dev'],
   ['Mediabunny', 'https://mediabunny.dev'],
 ]
