@@ -79,6 +79,8 @@ export interface Timeline {
   duration: number
   /** Relevo ligado (câmera 3D nas montanhas). */
   relief: boolean
+  /** 0 normal, 1 perto, 2 bem perto. */
+  zoomLevel: number
   summary: TripSummary
 }
 
@@ -121,10 +123,11 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
 
   // Zoom de chegada: o do trecho mais curto ao lado (a cidade aparece de perto mesmo
   // depois de um voo longo; o voo afasta a câmera no meio do caminho).
+  const zoomLevel = trip.style.zoom === 'closer' ? 2 : trip.style.zoom === 'close' ? 1 : 0
   const stopZoom = (i: number) => {
     const adj = [legs[i - 1], legs[i]].filter(Boolean).map((l) => l.fitZoom)
     const base = adj.length ? Math.max(...adj) : 8
-    return Math.max(5, Math.min(10, base + 0.8))
+    return Math.max(5, Math.min(10 + zoomLevel * 1.5, base + 0.8 + zoomLevel * 1.3))
   }
 
   // Cada parada mostra suas fotos e vídeos em sequência antes de partir.
@@ -146,7 +149,8 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
     const noteExtra = trip.stops[i].note ? 0.8 : 0
     if (sl.length) return sl[sl.length - 1].end + 0.45 + (pause === 'long' ? 1.5 : 0) + noteExtra * 0.5
     const k = pause === 'short' ? 0.5 : pause === 'long' ? 2 : 1
-    if (relief && trip.stops[i].kind === 'mountain') return (HOLD_PEAK * k) / Math.sqrt(speed) + noteExtra
+    // Mais zoom, mais tempo para a volta em torno do pico.
+    if (relief && trip.stops[i].kind === 'mountain') return (HOLD_PEAK * k * (1 + 0.25 * zoomLevel)) / Math.sqrt(speed) + noteExtra
     return i === 0 ? (INTRO * k) / speed + noteExtra : (HOLD * k) / Math.sqrt(speed) + noteExtra
   }
   // Durações brutas, depois escaladas pela velocidade e pelo limite de 60 s.
@@ -188,5 +192,5 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
     zoom: legs.length ? fitZoom(ob, vp.w, vp.h, 0.16, 9) : 6,
   }
   const outroStart = t
-  return { title: trip.title, stops, legs, overview, outroStart, duration: t + OUTRO, relief, summary: summarize(trip) }
+  return { title: trip.title, stops, legs, overview, outroStart, duration: t + OUTRO, relief, zoomLevel, summary: summarize(trip) }
 }

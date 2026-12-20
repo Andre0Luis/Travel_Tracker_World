@@ -129,7 +129,15 @@ export function frameAt(tl: Timeline, tRaw: number): FrameState {
       const local = t - s.holdStart
       const k = Math.min(easeInOut(clamp01(local / 0.9)), easeInOut(clamp01((len - local) / 0.7)))
       const orbit = len > 0 ? local / len - 0.5 : 0
-      camera = { center: s.coord, zoom: Math.min(13, s.zoom + 2.2 * k), pitch: 58 * k, bearing: orbit * 24 * k }
+      // Com mais zoom a câmera chega mais perto do pico e dá uma volta maior.
+      const lv = tl.zoomLevel ?? 0
+      const turn = [24, 50, 80][lv] ?? 24
+      camera = {
+        center: s.coord,
+        zoom: Math.min(13 + lv * 0.75, s.zoom + (2.2 + lv * 0.6) * k),
+        pitch: (58 + lv * 4) * k,
+        bearing: orbit * turn * k,
+      }
     }
   }
 

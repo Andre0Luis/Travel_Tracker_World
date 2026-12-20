@@ -1748,3 +1748,13 @@ button.link {
   font-size: 14px;
   min-height: 38px;
 }
+
+/* Zoom nos lugares */
+.zoom-row {
+  display: grid;
+  gap: 6px;
+}
+.zoom-row .field-label {
+  font-size: 13px;
+  color: var(--muted);
+}

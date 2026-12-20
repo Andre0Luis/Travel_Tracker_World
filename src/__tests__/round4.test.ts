@@ -71,3 +71,25 @@ describe('legenda e pausa', () => {
     expect(bad.legs[0]?.bend).toBeUndefined()
   })
 })
+
+import { buildTimeline } from '../anim/timeline'
+import { frameAt } from '../anim/frame'
+
+describe('zoom nos lugares', () => {
+  it('perto e bem perto chegam mais perto, e a montanha gira mais', () => {
+    const base = demoTrip('x')
+    const vp = { w: 1080, h: 1920 }
+    const z = (zoom?: 'close' | 'closer') => buildTimeline({ ...base, style: { ...base.style, zoom } }, vp)
+    const [n, c, cc] = [z(), z('close'), z('closer')]
+    expect(c.stops[1].zoom).toBeGreaterThan(n.stops[1].zoom)
+    expect(cc.stops[1].zoom).toBeGreaterThan(c.stops[1].zoom)
+    const peak = (tl: ReturnType<typeof buildTimeline>) => {
+      const s = tl.stops.find((x) => x.stop.kind === 'mountain')!
+      const end = frameAt(tl, s.holdStart + 0.05).camera.bearing ?? 0
+      const mid = frameAt(tl, (s.holdStart + s.holdEnd) / 2)
+      return { turn: Math.abs((frameAt(tl, s.holdEnd - 0.75).camera.bearing ?? 0) - end), zoom: mid.camera.zoom }
+    }
+    expect(peak(cc).turn).toBeGreaterThan(peak(n).turn)
+    expect(peak(cc).zoom).toBeGreaterThan(peak(n).zoom)
+  })
+})
