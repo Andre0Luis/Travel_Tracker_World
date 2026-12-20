@@ -16,7 +16,21 @@ interface Stats {
   new7d: number
   new30d: number
   daily: { day: string; n: number }[]
+  lastSeenDaily: { day: string; n: number }[]
+  providers: { name: string; n: number }[]
+  users: AdminUser[]
   at: number
+}
+
+export interface AdminUser {
+  uid: string
+  name?: string
+  email?: string
+  photo?: string
+  provider?: string
+  tripCount?: number
+  createdAt?: number
+  lastSeen?: number
 }
 
 const ONLINE_MS = 2.5 * 60_000
@@ -29,7 +43,7 @@ async function loadStats(): Promise<Stats> {
   const users = F.collection(db, 'users')
   const presence = F.collection(db, 'presence')
   const count = async (q: Parameters<typeof F.getCountFromServer>[0]) => (await F.getCountFromServer(q)).data().count
-  const [registered, visitors24h, active24h, active7d, new7d, onlineSnap, recent] = await Promise.all([
+  const [registered, visitors24h, active24h, active7d, new7d, onlineSnap, recent, list] = await Promise.all([
     count(users),
     count(F.query(presence, F.where('lastSeen', '>', ts(now - DAY)))),
     count(F.query(users, F.where('lastSeen', '>', ts(now - DAY)))),
@@ -37,7 +51,34 @@ async function loadStats(): Promise<Stats> {
     count(F.query(users, F.where('createdAt', '>', ts(now - 7 * DAY)))),
     F.getDocs(F.query(presence, F.where('lastSeen', '>', ts(now - ONLINE_MS)), F.limit(1000))),
     F.getDocs(F.query(users, F.where('createdAt', '>', ts(now - 30 * DAY)), F.limit(5000))),
+    F.getDocs(F.query(users, F.orderBy('lastSeen', 'desc'), F.limit(300))),
   ])
+  const ms = (v: unknown) => (v as { toMillis?: () => number } | undefined)?.toMillis?.()
+  const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined)
+  const userList: AdminUser[] = list.docs.map((d) => {
+    const x = d.data()
+    return {
+      uid: d.id,
+      name: str(x.name, 120),
+      email: str(x.email, 200),
+      photo: typeof x.photo === 'string' && x.photo.startsWith('https://') ? x.photo : undefined,
+      provider: str(x.provider, 40),
+      tripCount: typeof x.tripCount === 'number' ? x.tripCount : undefined,
+      createdAt: ms(x.createdAt),
+      lastSeen: ms(x.lastSeen),
+    }
+  })
+  const seen = new Map<string, number>()
+  for (let i = 13; i >= 0; i--) seen.set(new Date(now - i * DAY).toISOString().slice(0, 10), 0)
+  const prov = new Map<string, number>()
+  for (const u of userList) {
+    if (u.lastSeen) {
+      const k = new Date(u.lastSeen).toISOString().slice(0, 10)
+      if (seen.has(k)) seen.set(k, (seen.get(k) ?? 0) + 1)
+    }
+    const p = u.provider === 'google.com' ? 'Google' : u.provider === 'password' ? 'E-mail' : (u.provider ?? '?')
+    prov.set(p, (prov.get(p) ?? 0) + 1)
+  }
   const online = onlineSnap.docs.map((d) => d.data() as { anon?: boolean })
   const byDay = new Map<string, number>()
   for (let i = 29; i >= 0; i--) byDay.set(new Date(now - i * DAY).toISOString().slice(0, 10), 0)
@@ -57,6 +98,9 @@ async function loadStats(): Promise<Stats> {
     new7d,
     new30d: recent.size,
     daily: [...byDay].map(([day, n]) => ({ day, n })),
+    lastSeenDaily: [...seen].map(([day, n]) => ({ day, n })),
+    providers: [...prov].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n),
+    users: userList,
     at: now,
   }
 }
@@ -71,11 +115,64 @@ function Stat({ label, value, accent }: { label: string; value: number; accent?:
   )
 }
 
+function Bars({ data, label, locale, todayLabel }: { data: { day: string; n: number }[]; label: string; locale: string; todayLabel: string }) {
+  const max = Math.max(1, ...data.map((d) => d.n))
+  return (
+    <>
+      <div className="bars" role="img" aria-label={label}>
+        {data.map((d) => (
+          <div key={d.day} className="bar" title={`${d.day}: ${d.n}`}>
+            {d.n > 0 && <em>{d.n}</em>}
+            <span style={{ height: `${(d.n / max) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="bars-axis small muted">
+        <span>{new Date(data[0].day + 'T12:00:00').toLocaleDateString(locale, { day: '2-digit', month: 'short' })}</span>
+        <span>{todayLabel}</span>
+      </div>
+    </>
+  )
+}
+
+function ago(ms: number | undefined, locale: string): string {
+  if (!ms) return '–'
+  const s = (Date.now() - ms) / 1000
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
+  if (s < 60) return rtf.format(0, 'minute')
+  if (s < 3600) return rtf.format(-Math.round(s / 60), 'minute')
+  if (s < 86400) return rtf.format(-Math.round(s / 3600), 'hour')
+  return rtf.format(-Math.round(s / 86400), 'day')
+}
+
+function UserRow({ u, locale }: { u: AdminUser; locale: string }) {
+  const online = !!u.lastSeen && Date.now() - u.lastSeen < ONLINE_MS
+  const initial = (u.name || u.email || '?').slice(0, 1).toUpperCase()
+  return (
+    <li className="user-row">
+      <span className="avatar-wrap">
+        {u.photo ? <img className="avatar" src={u.photo} alt="" referrerPolicy="no-referrer" /> : <span className="avatar ph">{initial}</span>}
+        {online && <span className="dot-online" aria-label="online" />}
+      </span>
+      <span className="who">
+        <strong>{u.name || u.email || u.uid.slice(0, 8)}</strong>
+        <span className="small muted">{u.email && u.name ? u.email : u.provider === 'google.com' ? 'Google' : u.provider}</span>
+      </span>
+      <span className="small muted when">
+        {online ? <b className="online-label">online</b> : ago(u.lastSeen, locale)}
+        <br />
+        {u.tripCount !== undefined ? `${u.tripCount} 🗺` : ''}
+      </span>
+    </li>
+  )
+}
+
 export default function Admin() {
   const { t, locale } = useI18n()
   const auth = useAuth()
   const [stats, setStats] = useState<Stats>()
   const [error, setError] = useState(false)
+  const [q, setQ] = useState('')
 
   const refresh = useCallback(() => {
     setError(false)
@@ -91,7 +188,11 @@ export default function Admin() {
     return () => clearInterval(id)
   }, [auth.isAdmin, refresh])
 
-  const max = Math.max(1, ...(stats?.daily.map((d) => d.n) ?? [1]))
+  const filtered = (stats?.users ?? []).filter((u) => {
+    const k = q.trim().toLowerCase()
+    return !k || (u.name ?? '').toLowerCase().includes(k) || (u.email ?? '').toLowerCase().includes(k)
+  })
+  const provMax = Math.max(1, ...(stats?.providers.map((p) => p.n) ?? [1]))
 
   return (
     <div className="screen">
@@ -134,19 +235,46 @@ export default function Admin() {
                 <Stat label={t('admin.new30d')} value={stats.new30d} />
               </div>
             </section>
-            <section className="card chart-card">
-              <h3>{t('admin.signupsChart')}</h3>
-              <div className="bars" role="img" aria-label={t('admin.signupsChart')}>
-                {stats.daily.map((d) => (
-                  <div key={d.day} className="bar" title={`${d.day}: ${d.n}`}>
-                    <span style={{ height: `${(d.n / max) * 100}%` }} />
-                  </div>
-                ))}
+            <div className="chart-grid">
+              <section className="card chart-card">
+                <h3>{t('admin.signupsChart')}</h3>
+                <Bars data={stats.daily} label={t('admin.signupsChart')} locale={locale} todayLabel={t('admin.today')} />
+              </section>
+              <section className="card chart-card">
+                <h3>{t('admin.lastSeenChart')}</h3>
+                <Bars data={stats.lastSeenDaily} label={t('admin.lastSeenChart')} locale={locale} todayLabel={t('admin.today')} />
+              </section>
+              <section className="card chart-card">
+                <h3>{t('admin.providers')}</h3>
+                <ul className="hbars">
+                  {stats.providers.map((p) => (
+                    <li key={p.name}>
+                      <span className="small">{p.name}</span>
+                      <span className="track">
+                        <span style={{ width: `${(p.n / provMax) * 100}%` }} />
+                      </span>
+                      <b>{p.n}</b>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+            <section className="card users-card">
+              <div className="users-head">
+                <h3>
+                  {t('admin.users')} <span className="muted small">({stats.users.length.toLocaleString(locale)})</span>
+                </h3>
+                <input type="search" placeholder={t('admin.search')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('admin.search')} />
               </div>
-              <div className="bars-axis small muted">
-                <span>{new Date(stats.daily[0].day).toLocaleDateString(locale, { day: '2-digit', month: 'short' })}</span>
-                <span>{t('admin.today')}</span>
-              </div>
+              {filtered.length ? (
+                <ul className="user-list">
+                  {filtered.map((u) => (
+                    <UserRow key={u.uid} u={u} locale={locale} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="muted small">{t('admin.noUsers')}</p>
+              )}
             </section>
             <p className="muted small">
               {t('admin.note', { time: new Date(stats.at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}

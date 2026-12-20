@@ -51,7 +51,7 @@ function ensureMap(styleUrl: string): MLMap {
     el.setAttribute('aria-hidden', 'true')
     el.style.cssText = `position:fixed;left:-${W * 2}px;top:0;width:${W}px;height:${H}px;pointer-events:none;`
     document.body.appendChild(el)
-    map = createMap({ container: el, styleUrl, camera: { center: [0, 0], zoom: 1 }, preserveDrawingBuffer: true, pixelRatio: 1, attribution: false })
+    map = createMap({ container: el, styleUrl, camera: { center: [0, 0], zoom: 1 }, preserveDrawingBuffer: true, pixelRatio: 1, attribution: false, relief: true })
     mapStyle = styleUrl
   } else if (mapStyle !== styleUrl) {
     map.setStyle(styleUrl)

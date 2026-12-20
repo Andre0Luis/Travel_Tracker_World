@@ -58,6 +58,9 @@ export default function PreviewSheet({
                 {t(`preview.map.${m}`)}
               </button>
             ))}
+            <button className="chip" aria-pressed={style.relief !== false} onClick={() => set({ relief: style.relief === false })}>
+              <Icon name="mountain" /> {t('preview.map.relief')}
+            </button>
           </div>
         )}
         {tab === 'color' && (

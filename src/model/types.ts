@@ -73,6 +73,8 @@ export interface TripStyle {
   /** Multiplicador de velocidade: 0.5 lento, 1 normal, 2 rápido. */
   speed: number
   aspect: AspectId
+  /** Relevo: sombra nas montanhas e câmera inclinada em 3D nas paradas de montanha. */
+  relief?: boolean
 }
 
 export interface Trip {

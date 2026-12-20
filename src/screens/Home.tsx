@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANGS, useI18n, type Lang } from '../i18n'
 import { emptyTrip, newId, type Trip } from '../model/types'
 import { deleteTrip, exportBackup, importBackup, listTrips, saveTrip } from '../storage/db'
 import { go, href } from '../router'
-import { Icon } from '../components/Icons'
+import { Icon, TransportIcon } from '../components/Icons'
 import { Logo, Symbol } from '../components/Logo'
 import { TripThumb } from '../components/TripThumb'
 import { formatDate } from '../anim/overlay'
 import { SiteFooter } from '../components/SiteFooter'
 import { DEMO_ID, demoTrip } from '../model/demo'
 import { useAuth } from '../cloud/auth'
+import { distanceKm } from '../geo/geo'
 
 export function LangSelect() {
   const { lang, setLang, t } = useI18n()
@@ -49,11 +50,22 @@ function AccountButton() {
   )
 }
 
+function tripKm(trip: Trip): number {
+  let km = 0
+  for (let i = 0; i < trip.stops.length - 1; i++) {
+    const l = trip.legs[i]
+    km += !l?.straight && l?.route?.km ? l.route.km : distanceKm(trip.stops[i].coord, trip.stops[i + 1].coord)
+  }
+  return km
+}
+const peaksOf = (trip: Trip) => new Set(trip.stops.filter((x) => x.kind === 'mountain').map((x) => x.name)).size
+
 const WELCOME_DONE = 'ttw.welcome.done'
 const DEMO_SEEDED = 'ttw.demo.seeded'
 
 export default function Home() {
   const { t, locale } = useI18n()
+  const auth = useAuth()
   const [trips, setTrips] = useState<Trip[] | null>(null)
   const [toast, setToast] = useState<string>()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -126,6 +138,24 @@ export default function Home() {
     }
   }
 
+  const stats = useMemo(() => {
+    if (!trips?.length) return null
+    const peaks = new Set<string>()
+    let stops = 0
+    let km = 0
+    for (const tr of trips) {
+      stops += new Set(tr.stops.map((x) => x.name)).size
+      tr.stops.forEach((x) => x.kind === 'mountain' && peaks.add(x.name))
+      km += tripKm(tr)
+    }
+    return { trips: trips.length, stops, peaks: peaks.size, km }
+  }, [trips])
+
+  const first = auth.registered ? auth.account?.name?.split(' ')[0] : undefined
+  const hour = new Date().getHours()
+  const hello = t(hour < 12 ? 'home.hello.morning' : hour < 18 ? 'home.hello.afternoon' : 'home.hello.evening')
+  const greeting = first ? `${hello}, ${first}` : hello
+
   const dates = (trip: Trip) => {
     const ds = trip.stops.map((s) => s.date).filter(Boolean) as string[]
     if (!ds.length) return null
@@ -146,15 +176,9 @@ export default function Home() {
       {toast && <div className="toast">{toast}</div>}
       <main className="container">
         <section className="hero">
+          <p className="hero-kicker">{greeting}</p>
           <h1>{t('home.title')}</h1>
-          <div className="actions">
-            <button className="btn btn-primary" onClick={create}>
-              <Icon name="plus" /> {t('home.new')}
-            </button>
-            <a className="btn" href={href({ name: 'import' })}>
-              <Icon name="upload" /> {t('home.import')}
-            </a>
-          </div>
+          <p className="muted hero-sub">{t('home.subtitle')}</p>
         </section>
 
         {welcome && demo && (
@@ -184,6 +208,61 @@ export default function Home() {
           </section>
         )}
 
+        <section className="quick" aria-label={t('home.quick')}>
+          <button className="quick-tile primary" onClick={create}>
+            <span className="qi">
+              <Icon name="plus" />
+            </span>
+            <span className="qt">{t('home.new')}</span>
+            <span className="qd">{t('home.new.desc')}</span>
+          </button>
+          <a className="quick-tile" href={href({ name: 'import' })}>
+            <span className="qi">
+              <Icon name="upload" />
+            </span>
+            <span className="qt">{t('home.import')}</span>
+            <span className="qd">{t('home.import.desc')}</span>
+          </a>
+          {demo ? (
+            <a className="quick-tile" href={href({ name: 'editor', id: demo.id, sheet: 'preview' })}>
+              <span className="qi">
+                <Icon name="play" />
+              </span>
+              <span className="qt">{t('home.welcome.watch')}</span>
+              <span className="qd">{t('home.demo.desc')}</span>
+            </a>
+          ) : (
+            <button className="quick-tile" onClick={tryDemo}>
+              <span className="qi">
+                <Icon name="mountain" />
+              </span>
+              <span className="qt">{t('home.demo')}</span>
+              <span className="qd">{t('home.demo.desc')}</span>
+            </button>
+          )}
+        </section>
+
+        {stats && (
+          <section className="stats" aria-label={t('home.stats')}>
+            <div className="hstat">
+              <strong>{stats.trips.toLocaleString(locale)}</strong>
+              <span>{t('home.stats.trips')}</span>
+            </div>
+            <div className="hstat">
+              <strong>{stats.stops.toLocaleString(locale)}</strong>
+              <span>{t('home.stats.places')}</span>
+            </div>
+            <div className="hstat">
+              <strong>{stats.peaks.toLocaleString(locale)}</strong>
+              <span>{t('home.stats.peaks')}</span>
+            </div>
+            <div className="hstat">
+              <strong>{Math.round(stats.km).toLocaleString(locale)}</strong>
+              <span>{t('home.stats.km')}</span>
+            </div>
+          </section>
+        )}
+
         {trips && trips.length === 0 && (
           <section className="empty card">
             <Symbol />
@@ -195,6 +274,7 @@ export default function Home() {
           </section>
         )}
 
+        {trips && trips.length > 0 && <h2 className="section-title">{t('home.list')}</h2>}
         {trips && trips.length > 0 && (
           <section className="trip-grid">
             {trips.map((trip) => (
@@ -208,6 +288,19 @@ export default function Home() {
                     {trip.stops.length === 1 ? t('home.stops.one') : t('home.stops', { n: trip.stops.length })}
                     {dates(trip) ? ` · ${dates(trip)}` : ''}
                   </span>
+                  <div className="trip-meta">
+                    {[...new Set(trip.legs.map((l) => l.transport))].map((tr) => (
+                      <span key={tr} className="meta-pill" title={t(`transport.${tr}`)}>
+                        <TransportIcon t={tr} />
+                      </span>
+                    ))}
+                    {peaksOf(trip) > 0 && (
+                      <span className="meta-pill text">
+                        <Icon name="mountain" /> {peaksOf(trip)}
+                      </span>
+                    )}
+                    {tripKm(trip) > 0 && <span className="meta-pill text">{Math.round(tripKm(trip)).toLocaleString(locale)} km</span>}
+                  </div>
                   <div className="row">
                     <a className="btn btn-small" href={href({ name: 'editor', id: trip.id })}>
                       <Icon name="edit" /> {t('home.edit')}

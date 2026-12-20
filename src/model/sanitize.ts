@@ -99,6 +99,7 @@ export function sanitizeTrip(v: unknown): Trip | undefined {
       map: st.map === 'dark' || st.map === 'colorful' || st.map === 'light' ? st.map : DEFAULT_STYLE.map,
       routeColor: typeof st.routeColor === 'string' && COLOR_RE.test(st.routeColor) ? st.routeColor : DEFAULT_STYLE.routeColor,
       speed: num(st.speed, 0.25, 4) ?? DEFAULT_STYLE.speed,
+      relief: st.relief === false ? false : true,
       aspect: st.aspect === '1:1' ? '1:1' : '9:16',
     },
     source: o.source === 'google' ? 'google' : 'manual',

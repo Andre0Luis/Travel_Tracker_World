@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Travel Tracker World: cada pessoa só lê e grava o que é dela.
-// O admin (documento admins/{uid}, criado à mão no console) só lê contagens.
+// O admin (documento admins/{uid}, criado à mão no console) vê contagens e a lista de contas.
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() {
@@ -33,21 +33,29 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Perfil mínimo de quem se cadastrou (sem e-mail nem nome).
+    // Perfil de quem se cadastrou: nome, e-mail e foto (só o admin e a própria pessoa veem).
+    function profileOk(d) {
+      return (!('name' in d) || (d.name is string && d.name.size() <= 120))
+        && (!('email' in d) || (d.email is string && d.email.size() <= 200))
+        && (!('photo' in d) || (d.photo is string && d.photo.size() <= 600 && d.photo.matches('^https://.*')))
+        && (!('tripCount' in d) || (d.tripCount is int && d.tripCount >= 0 && d.tripCount <= 100000));
+    }
     match /users/{uid} {
       allow get: if isOwner(uid) || isAdmin();
       allow list: if isAdmin();
       allow create: if registered() && isOwner(uid)
-        && request.resource.data.keys().hasOnly(['createdAt', 'lastSeen', 'lastLogin', 'provider'])
+        && request.resource.data.keys().hasOnly(['createdAt', 'lastSeen', 'lastLogin', 'provider', 'name', 'email', 'photo', 'tripCount'])
         && request.resource.data.createdAt == request.time
         && request.resource.data.lastSeen == request.time
         && request.resource.data.lastLogin == request.time
         && request.resource.data.provider is string
-        && request.resource.data.provider.size() <= 40;
+        && request.resource.data.provider.size() <= 40
+        && profileOk(request.resource.data);
       allow update: if registered() && isOwner(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'lastLogin'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastSeen', 'lastLogin', 'name', 'email', 'photo', 'tripCount'])
         && request.resource.data.lastSeen == request.time
-        && (!('lastLogin' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.lastLogin == request.time);
+        && (!('lastLogin' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.lastLogin == request.time)
+        && profileOk(request.resource.data);
       allow delete: if false;
 
       // Roteiros da pessoa (sem fotos e vídeos, que ficam no aparelho).

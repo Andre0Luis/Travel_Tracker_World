@@ -90,14 +90,14 @@ export function Player({ trip }: { trip: Trip }) {
   useEffect(() => {
     if (!mapEl.current || !size.w || !tlRef.current) return
     const st = frameAt(tlRef.current, timeRef.current)
-    const map = createMap({ container: mapEl.current, styleUrl: styleDef.url, camera: st.camera, interactive: false })
+    const map = createMap({ container: mapEl.current, styleUrl: styleDef.url, camera: st.camera, interactive: false, relief: trip.style.relief !== false })
     mapRef.current = map
     return () => {
       map.remove()
       mapRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [styleDef.url, size.w > 0])
+  }, [styleDef.url, size.w > 0, trip.style.relief])
 
   useEffect(() => {
     mapRef.current?.resize()

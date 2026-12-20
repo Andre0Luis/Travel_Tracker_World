@@ -17,6 +17,8 @@ export interface StageOptions {
   preserveDrawingBuffer?: boolean
   pixelRatio?: number
   attribution?: boolean
+  /** Sombra de relevo e terreno 3D (dados de altitude abertos da AWS). */
+  relief?: boolean
 }
 
 /** Cria um mapa MapLibre que cai para o estilo reserva se o escolhido falhar. */
@@ -31,7 +33,9 @@ export function createMap(o: StageOptions): MLMap {
     fadeDuration: 0,
     pixelRatio: o.pixelRatio,
     canvasContextAttributes: { preserveDrawingBuffer: o.preserveDrawingBuffer ?? false, antialias: true },
+    maxPitch: 70,
   })
+  if (o.relief) map.on('style.load', () => addRelief(map))
   // Atribuição recolhida (o "i" continua visível) para não cobrir a prévia.
   map.once('load', () => o.container.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
   let fellBack = false
@@ -46,7 +50,7 @@ export function createMap(o: StageOptions): MLMap {
 }
 
 export function applyCamera(map: MLMap, cam: Camera) {
-  map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: 0, pitch: 0 })
+  map.jumpTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing ?? 0, pitch: cam.pitch ?? 0 })
 }
 
 /** Projeta para a tela usando a cópia do mundo mais próxima do centro atual. */
@@ -74,4 +78,36 @@ export function waitIdle(map: MLMap, timeoutMs = 4000): Promise<void> {
     map.once('idle', finish)
     map.triggerRepaint()
   })
+}
+
+/**
+ * Terrain Tiles (Mapzen/Linux Foundation) no AWS Open Data: altitude do mundo
+ * inteiro, grátis e sem chave. Formato "terrarium".
+ */
+export const DEM_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+
+export function addRelief(map: MLMap) {
+  if (map.getSource('ttw-dem')) return
+  const dem = { type: 'raster-dem' as const, tiles: [DEM_TILES], tileSize: 256, encoding: 'terrarium' as const, maxzoom: 15 }
+  map.addSource('ttw-dem', dem)
+  map.addSource('ttw-dem-3d', dem)
+  // Sombra logo abaixo dos nomes e estradas, para os picos saltarem aos olhos.
+  const layers = map.getStyle().layers ?? []
+  const before = layers.find((l) => l.type === 'symbol' || /road|transportation|highway/.test(l.id))?.id
+  map.addLayer(
+    {
+      id: 'ttw-hillshade',
+      type: 'hillshade',
+      source: 'ttw-dem',
+      paint: {
+        'hillshade-exaggeration': 0.6,
+        'hillshade-shadow-color': '#2a3550',
+        'hillshade-highlight-color': '#ffffff',
+        'hillshade-accent-color': '#5b4a3a',
+        'hillshade-illumination-direction': 315,
+      },
+    },
+    before,
+  )
+  map.setTerrain({ source: 'ttw-dem-3d', exaggeration: 1.5 })
 }

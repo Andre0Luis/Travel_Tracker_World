@@ -6,7 +6,8 @@ export const DEMO_ID = 'exemplo-montanhas-guatemala'
 /**
  * Roteiro de exemplo (e tutorial do primeiro acesso): uma temporada de
  * montanhas saindo de Embu-Guaçu, com uma ida à Guatemala no meio.
- * Mostra carro seguindo a estrada, ônibus, avião e paradas de montanha.
+ * Mostra carro e van seguindo a estrada, ônibus, avião, barco no Lago Atitlán
+ * e paradas de montanha.
  */
 export function demoTrip(title: string): Trip {
   const t = emptyTrip(title)
@@ -23,9 +24,15 @@ export function demoTrip(title: string): Trip {
     s('Pico Paraná', 'Paraná, Brasil', [-48.809, -25.251], '2026-04-18', { ...peak, altitude: 1877 }),
     home('2026-04-19'),
     s('Antigua Guatemala', 'Sacatepéquez, Guatemala', [-90.733, 14.557], '2026-06-10'),
+    s('Volcán de Fuego', 'Guatemala', [-90.88, 14.473], '2026-06-11', { ...peak, altitude: 3763 }),
+    s('Antigua Guatemala', 'Sacatepéquez, Guatemala', [-90.733, 14.557], '2026-06-12'),
     s('Tikal', 'Petén, Guatemala', [-89.623, 17.222], '2026-06-14'),
     s('Cidade da Guatemala', 'Guatemala', [-90.507, 14.634], '2026-06-17'),
-    home('2026-06-18'),
+    s('Panajachel', 'Lago Atitlán, Guatemala', [-91.159, 14.741], '2026-06-18'),
+    s('San Juan La Laguna', 'Lago Atitlán, Guatemala', [-91.288, 14.695], '2026-06-19'),
+    s('Panajachel', 'Lago Atitlán, Guatemala', [-91.159, 14.741], '2026-06-19'),
+    s('Cidade da Guatemala', 'Guatemala', [-90.507, 14.634], '2026-06-20'),
+    home('2026-06-21'),
     s('Pico Paraná', 'Paraná, Brasil', [-48.809, -25.251], '2026-08-22', { ...peak, altitude: 1877 }),
     home('2026-08-23'),
     s('Pico do Lopo', 'Extrema, Minas Gerais, Brasil', [-46.383, -22.876], '2026-09-12', peak),
@@ -33,7 +40,7 @@ export function demoTrip(title: string): Trip {
     s('Santo Antônio do Pinhal', 'São Paulo, Brasil', [-45.663, -22.827], '2026-10-10'),
     home('2026-10-11'),
   ]
-  const legs: Transport[] = ['car', 'car', 'car', 'car', 'plane', 'bus', 'bus', 'plane', 'car', 'car', 'car', 'car', 'car', 'car']
+  const legs: Transport[] = ['car', 'car', 'car', 'car', 'plane', 'van', 'van', 'bus', 'bus', 'van', 'boat', 'boat', 'van', 'plane', 'car', 'car', 'car', 'car', 'car', 'car']
   t.legs = legs.map((transport) => ({ transport }))
   return t
 }

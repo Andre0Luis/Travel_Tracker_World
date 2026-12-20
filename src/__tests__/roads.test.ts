@@ -56,3 +56,25 @@ describe('estradas', () => {
     expect(t2?.legs[0].route).toBeUndefined()
   })
 })
+
+import { demoTrip } from '../model/demo'
+describe('roteiro de exemplo', () => {
+  it('tem um trecho para cada par de paradas e passa pelo Lago Atitlán de barco', () => {
+    const d = demoTrip('x')
+    expect(d.legs.length).toBe(d.stops.length - 1)
+    const i = d.stops.findIndex((s) => s.name === 'San Juan La Laguna')
+    expect(d.legs[i - 1].transport).toBe('boat')
+    expect(d.legs[i].transport).toBe('boat')
+    expect(d.legs[i - 2].transport).toBe('van')
+  })
+})
+describe('vulcão no exemplo', () => {
+  it('sobe o Volcán de Fuego saindo de Antigua', () => {
+    const d = demoTrip('x')
+    const i = d.stops.findIndex((s) => s.name === 'Volcán de Fuego')
+    expect(d.stops[i - 1].name).toBe('Antigua Guatemala')
+    expect(d.stops[i + 1].name).toBe('Antigua Guatemala')
+    expect(d.stops[i + 2].name).toBe('Tikal')
+    expect(d.stops[i].altitude).toBe(3763)
+  })
+})

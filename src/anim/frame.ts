@@ -5,6 +5,9 @@ import type { Timeline } from './timeline'
 export interface Camera {
   center: LngLat
   zoom: number
+  /** Inclinação em graus (0 = de cima). */
+  pitch?: number
+  bearing?: number
 }
 
 export interface FrameState {
@@ -116,6 +119,14 @@ export function frameAt(tl: Timeline, tRaw: number): FrameState {
     const idx = tl.stops.findIndex((s) => t >= s.holdStart && t <= s.holdEnd)
     const s = tl.stops[Math.max(0, idx)]
     camera = { center: s.coord, zoom: s.zoom }
+    if (tl.relief && s.stop.kind === 'mountain' && idx >= 0) {
+      // Montanha: a câmera se inclina, chega mais perto e gira devagar em volta do pico.
+      const len = s.holdEnd - s.holdStart
+      const local = t - s.holdStart
+      const k = Math.min(easeInOut(clamp01(local / 0.9)), easeInOut(clamp01((len - local) / 0.7)))
+      const orbit = len > 0 ? local / len - 0.5 : 0
+      camera = { center: s.coord, zoom: Math.min(13, s.zoom + 2.2 * k), pitch: 58 * k, bearing: orbit * 24 * k }
+    }
   }
 
   // Destaque do nome e da mídia durante a parada.

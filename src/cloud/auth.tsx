@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { cloudEnabled } from './config'
 import { firebase } from './firebase'
 import { syncAll, watchLocal, type SyncState } from './sync'
+import { listTrips } from '../storage/db'
 
 export interface Account {
   uid: string
@@ -109,6 +110,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const count = await syncAll(a.uid)
       setSync({ status: 'idle', at: Date.now(), count })
+      // Quantos roteiros a conta tem (para o painel do admin).
+      const { db, F } = await firebase()
+      const n = (await listTrips().catch(() => [])).length
+      await F.updateDoc(F.doc(db, 'users', a.uid), { tripCount: n, lastSeen: F.serverTimestamp() }).catch(() => {})
     } catch {
       setSync({ status: 'error', at: Date.now() })
     }
@@ -125,15 +130,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { db, F } = await firebase()
       const ref = F.doc(db, 'users', account.uid)
       const snap = await F.getDoc(ref).catch(() => null)
+      // Nome, e-mail e foto para o painel do admin (cortados no tamanho que as regras aceitam).
+      const profile: Record<string, string> = {}
+      if (account.name) profile.name = account.name.slice(0, 120)
+      if (account.email) profile.email = account.email.slice(0, 200)
+      if (account.photo?.startsWith('https://') && account.photo.length <= 600) profile.photo = account.photo
       if (snap && !snap.exists()) {
         await F.setDoc(ref, {
           createdAt: F.serverTimestamp(),
           lastSeen: F.serverTimestamp(),
           lastLogin: F.serverTimestamp(),
           provider: account.provider ?? 'password',
+          ...profile,
         }).catch(() => {})
       } else if (snap) {
-        await F.updateDoc(ref, { lastLogin: F.serverTimestamp(), lastSeen: F.serverTimestamp() }).catch(() => {})
+        await F.updateDoc(ref, { lastLogin: F.serverTimestamp(), lastSeen: F.serverTimestamp(), ...profile }).catch(() => {})
       }
       const admin = await F.getDoc(F.doc(db, 'admins', account.uid)).catch(() => null)
       if (alive) setIsAdmin(!!admin?.exists())
