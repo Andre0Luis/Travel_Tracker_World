@@ -14,15 +14,27 @@ import { InstallButton } from '../components/InstallButton'
 import { useAuth } from '../cloud/auth'
 import { distanceKm } from '../geo/geo'
 
+function useNarrow(q = '(max-width: 600px)') {
+  const [m, setM] = useState(() => window.matchMedia(q).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(q)
+    const on = () => setM(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [q])
+  return m
+}
+
 export function LangSelect() {
   const { lang, setLang, t } = useI18n()
+  const narrow = useNarrow()
   return (
     <label>
       <span className="sr-only">{t('lang.label')}</span>
       <select className="lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
         {LANGS.map((l) => (
           <option key={l.id} value={l.id}>
-            {l.flag} {l.label}
+            {l.flag} {narrow ? l.id.toUpperCase() : l.label}
           </option>
         ))}
       </select>
@@ -97,7 +109,7 @@ function AccountButton() {
       data-tip={a ? undefined : t('account.cta.tip')}
     >
       {a?.photo ? <img className="avatar sm" src={a.photo} alt="" referrerPolicy="no-referrer" /> : <Icon name="user" />}
-      <span className={a ? 'hide-sm' : ''}>{a ? (a.name?.split(' ')[0] ?? t('account.title')) : t('account.signin')}</span>
+      <span className={a ? 'hide-sm' : 'hide-xs'}>{a ? (a.name?.split(' ')[0] ?? t('account.title')) : t('account.signin')}</span>
     </a>
   )
 }
@@ -339,6 +351,10 @@ export default function Home() {
       <header className="topbar">
         <Logo />
         <span className="spacer" />
+        <a className="btn btn-small btn-ghost donate-btn" href={href({ name: 'donate' })} aria-label={t('footer.donate')} data-tip={t('donate.tip')}>
+          <Icon name="heart" />
+          <span className="hide-md">{t('footer.donate')}</span>
+        </a>
         <a className="btn btn-small btn-ghost" href={href({ name: 'help' })} aria-label={t('footer.help')} data-tip={t('footer.help')}>
           <Icon name="info" />
           <span className="hide-sm">{t('home.help')}</span>

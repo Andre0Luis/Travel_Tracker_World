@@ -161,6 +161,10 @@ function AiHelper() {
     <section className="card ai-card">
       <h1 style={{ fontSize: 24 }}>{t('ai.heading')}</h1>
       <p className="muted">{t('ai.intro')}</p>
+      <p className="ai-experimental">
+        <span className="badge-exp">Beta</span>
+        {t('ai.experimental')}
+      </p>
       <ol className="ai-steps">
         <li>{t('ai.step1')}</li>
         <li>{t('ai.step2')}</li>

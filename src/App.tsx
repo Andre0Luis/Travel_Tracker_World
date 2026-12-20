@@ -8,6 +8,7 @@ const Editor = lazy(() => import('./screens/Editor'))
 const Import = lazy(() => import('./screens/Import'))
 const About = lazy(() => import('./screens/About'))
 const Help = lazy(() => import('./screens/Help'))
+const Donate = lazy(() => import('./screens/Donate'))
 const Account = lazy(() => import('./screens/Account'))
 const Admin = lazy(() => import('./screens/Admin'))
 const CreateFromLink = lazy(() => import('./screens/CreateFromLink'))
@@ -43,6 +44,7 @@ export default function App() {
         {route.name === 'import' && <Import />}
         {route.name === 'about' && <About />}
         {route.name === 'help' && <Help />}
+        {route.name === 'donate' && <Donate />}
         {route.name === 'account' && <Account />}
         {route.name === 'admin' && <Admin />}
         {route.name === 'create' && <CreateFromLink query={route.query} />}

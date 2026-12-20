@@ -5,6 +5,7 @@ export type Route =
   | { name: 'import' }
   | { name: 'about' }
   | { name: 'help' }
+  | { name: 'donate' }
   | { name: 'account' }
   | { name: 'admin' }
   | { name: 'create'; query: string }
@@ -22,6 +23,7 @@ export function parseHash(hash: string): Route {
   if (parts[0] === 'map') return { name: 'worldmap' }
   if (parts[0] === 'import') return { name: 'import' }
   if (parts[0] === 'about') return { name: 'about' }
+  if (parts[0] === 'doar' || parts[0] === 'donate') return { name: 'donate' }
   if (parts[0] === 'ajuda' || parts[0] === 'help') return { name: 'help' }
   if (parts[0] === 'account') return { name: 'account' }
   if (parts[0] === 'admin') return { name: 'admin' }
@@ -42,6 +44,8 @@ export function href(r: Route): string {
       return '#/about'
     case 'help':
       return '#/ajuda'
+    case 'donate':
+      return '#/doar'
     case 'account':
       return '#/account'
     case 'admin':

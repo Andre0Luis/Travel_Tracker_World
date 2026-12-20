@@ -17,6 +17,8 @@ export function SiteFooter() {
       <nav className="small">
         <a href={href({ name: 'help' })}>{t('footer.help')}</a>
         <span aria-hidden="true">·</span>
+        <a href={href({ name: 'donate' })}>{t('footer.donate')}</a>
+        <span aria-hidden="true">·</span>
         <a href={href({ name: 'about' })}>{t('footer.about')}</a>
         <span aria-hidden="true">·</span>
         <a href="llms.txt">{t('footer.assistants')}</a>
