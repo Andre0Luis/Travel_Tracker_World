@@ -47,6 +47,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!cloudEnabled) return
     let stop = () => {}
     let alive = true
+    // Se o Firebase não responder (rede bloqueada, navegador embutido), o app segue como visitante
+    // e as telas que pedem conta mostram o convite para entrar, em vez de ficar carregando.
+    const giveUp = setTimeout(() => alive && setReady(true), 8000)
     firebase().then(({ auth, A }) => {
       if (!alive) return
       // Volta do login por redirecionamento: mostra o erro, se houver.
@@ -69,9 +72,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         })
         setReady(true)
       })
-    })
+    }).catch(() => alive && setReady(true))
     return () => {
       alive = false
+      clearTimeout(giveUp)
       stop()
     }
   }, [])

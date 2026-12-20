@@ -13,12 +13,19 @@ interface TTWSchema extends DBSchema {
 let dbPromise: Promise<IDBPDatabase<TTWSchema>> | null = null
 
 function db() {
-  dbPromise ??= openDB<TTWSchema>('travel-tracker-world', 1, {
-    upgrade(d) {
-      const trips = d.createObjectStore('trips', { keyPath: 'id' })
-      trips.createIndex('updatedAt', 'updatedAt')
-      d.createObjectStore('blobs')
-    },
+  // Alguns navegadores embutidos travam ao abrir o banco: depois de 6 s desiste, para a tela não ficar carregando.
+  dbPromise ??= Promise.race([
+    openDB<TTWSchema>('travel-tracker-world', 1, {
+      upgrade(d) {
+        const trips = d.createObjectStore('trips', { keyPath: 'id' })
+        trips.createIndex('updatedAt', 'updatedAt')
+        d.createObjectStore('blobs')
+      },
+    }),
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error('indexedDB timeout')), 6000)),
+  ]).catch((e) => {
+    dbPromise = null
+    throw e
   })
   return dbPromise
 }
