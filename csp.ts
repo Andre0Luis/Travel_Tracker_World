@@ -31,7 +31,8 @@ export const CSP = [
     'https://*.adtrafficquality.google',
     FIREBASE_AUTH,
   ].join(' '),
-  `frame-src ${FIREBASE_AUTH} https://accounts.google.com https://apis.google.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.adtrafficquality.google`,
+  // 'self': o login do Google usa /__/auth/iframe no próprio site (repassado ao Firebase).
+  `frame-src 'self' ${FIREBASE_AUTH} https://accounts.google.com https://apis.google.com https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://*.adtrafficquality.google`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

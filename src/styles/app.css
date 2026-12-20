@@ -27,10 +27,10 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  color-scheme: light;
+  color-scheme: light dark;
 }
 
-@media not all /* tema escuro desligado: o app usa sempre o tema claro */ {
+@media (prefers-color-scheme: dark) {
   :root {
     --bg: #0d1630;
     --surface: #16224a;
@@ -172,7 +172,7 @@ a {
   border-color: var(--ink);
   color: #fff;
 }
-@media not all /* tema escuro desligado: o app usa sempre o tema claro */ {
+@media (prefers-color-scheme: dark) {
   .chip[aria-pressed='true'] {
     background: var(--route);
     border-color: var(--route);
@@ -2105,7 +2105,7 @@ button.link {
   border: 1px solid var(--line, #d9d4cc);
   border-radius: 12px;
   background: var(--surface);
-  color: var(--ink);
+  color: var(--text);
   resize: vertical;
   min-height: 110px;
 }
@@ -2222,7 +2222,7 @@ button.link {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
-  color: var(--ink);
+  color: var(--text);
 }
 .summit-form .btn-primary {
   justify-self: center;
