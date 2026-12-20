@@ -8,6 +8,7 @@ import { readTimelineFile, type TimelineData } from '../import/googleTimeline'
 import { AWAY_KM, clusterPlaces, detectTrips, mergeTrips, splitTrip, type DetectedTrip, type PlaceCluster } from '../import/detectTrips'
 import { DEFAULT_STYLE, newId, type LngLat, type Trip } from '../model/types'
 import { saveTrip } from '../storage/db'
+import { SiteFooter } from '../components/SiteFooter'
 import { formatDate } from '../anim/overlay'
 import { AWAY_OPTIONS, DAYS_OPTIONS, DEFAULT_FILTERS, farthestKm, passes, yearsIn, type TransportFilter, type TripFilters } from '../import/filters'
 
@@ -350,6 +351,7 @@ export default function Import() {
             )}
           </>
         )}
+        <SiteFooter />
       </main>
     </div>
   )

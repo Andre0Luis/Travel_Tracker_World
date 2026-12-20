@@ -335,7 +335,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                   {galleryOf(s).length < MAX_MEDIA_PER_STOP && (
                     <button
                       type="button"
-                      className="media-add"
+                      className={`media-add${galleryOf(s).length ? '' : ' wide'}`}
                       onClick={() => {
                         mediaTarget.current = i
                         fileRef.current?.click()

@@ -35,8 +35,7 @@ export default function PreviewSheet({
         <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label={t('common.close')}>
           <Icon name="close" />
         </button>
-        <h2 style={{ fontSize: 18 }}>{trip.title}</h2>
-        <span className="spacer" />
+        <h2 className="sheet-title">{trip.title}</h2>
         <button className="btn btn-primary" onClick={onExport}>
           <Icon name="download" /> {t('preview.export')}
         </button>

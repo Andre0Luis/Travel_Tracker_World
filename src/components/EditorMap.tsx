@@ -14,7 +14,7 @@ function toGeo(trip: Trip) {
   }))
   const points = coords.map((c, i) => ({
     type: 'Feature' as const,
-    properties: { n: String(i + 1), name: trip.stops[i].name },
+    properties: { n: String(i + 1), name: trip.stops[i].name, m: trip.stops[i].kind === 'mountain' ? 1 : 0 },
     geometry: { type: 'Point' as const, coordinates: c },
   }))
   return {
@@ -57,7 +57,7 @@ export function EditorMap({ trip }: { trip: Trip }) {
         id: 'stops',
         type: 'circle',
         source: 'stops',
-        paint: { 'circle-radius': 10, 'circle-color': '#0E7C86', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 },
+        paint: { 'circle-radius': 10, 'circle-color': ['case', ['==', ['get', 'm'], 1], '#C2410C', '#0E7C86'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 },
       })
       if (map.getStyle().glyphs)
         map.addLayer({

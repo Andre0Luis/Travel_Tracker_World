@@ -7,6 +7,8 @@ import { Icon } from '../components/Icons'
 import { Logo, Symbol } from '../components/Logo'
 import { TripThumb } from '../components/TripThumb'
 import { formatDate } from '../anim/overlay'
+import { SiteFooter } from '../components/SiteFooter'
+import { demoTrip } from '../model/demo'
 
 export function LangSelect() {
   const { lang, setLang, t } = useI18n()
@@ -55,6 +57,12 @@ export default function Home() {
     go({ name: 'editor', id: trip.id })
   }
 
+  const tryDemo = async () => {
+    const trip = demoTrip(t('home.demo.title'))
+    await saveTrip(trip)
+    go({ name: 'editor', id: trip.id, sheet: 'preview' })
+  }
+
   const duplicate = async (trip: Trip) => {
     // Cópia sem mídias (os arquivos ficam com a viagem original).
     const copy: Trip = {
@@ -62,7 +70,7 @@ export default function Home() {
       id: newId(),
       title: t('home.copy', { title: trip.title }),
       createdAt: Date.now(),
-      stops: trip.stops.map((s) => ({ ...s, id: newId(), media: undefined })),
+      stops: trip.stops.map((s) => ({ ...s, id: newId(), media: undefined, gallery: undefined })),
     }
     await saveTrip(copy)
     refresh()
@@ -119,6 +127,9 @@ export default function Home() {
             <Symbol />
             <h2>{t('home.empty.title')}</h2>
             <p className="muted">{t('home.empty.body')}</p>
+            <button className="btn" onClick={tryDemo}>
+              <Icon name="mountain" /> {t('home.demo')}
+            </button>
           </section>
         )}
 
@@ -142,8 +153,9 @@ export default function Home() {
                     <button className="btn btn-small btn-ghost" onClick={() => duplicate(trip)}>
                       <Icon name="copy" /> {t('home.duplicate')}
                     </button>
-                    <button className="btn btn-small btn-ghost btn-danger" onClick={() => remove(trip)}>
-                      <Icon name="trash" /> {t('home.delete')}
+                    <span className="spacer" style={{ flex: 1 }} />
+                    <button className="btn btn-small btn-ghost btn-danger btn-icon" onClick={() => remove(trip)} aria-label={t('home.delete')} title={t('home.delete')}>
+                      <Icon name="trash" />
                     </button>
                   </div>
                 </div>
@@ -153,8 +165,7 @@ export default function Home() {
         )}
 
         <div className="footer-tools">
-          <span className="muted small">{t('home.privacy')}</span>
-          <span className="spacer" style={{ flex: 1 }} />
+          <span className="muted small privacy">{t('home.privacy')}</span>
           <button className="btn btn-small" onClick={async () => download(await exportBackup(), `travel-tracker-world-backup-${new Date().toISOString().slice(0, 10)}.json`)}>
             <Icon name="download" /> {t('home.backup.export')}
           </button>
@@ -173,6 +184,7 @@ export default function Home() {
             }}
           />
         </div>
+        <SiteFooter />
       </main>
     </div>
   )

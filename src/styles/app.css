@@ -632,6 +632,7 @@ select.lang {
   background: var(--bg);
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
 }
 .sheet .stage-wrap {
@@ -828,4 +829,117 @@ select.lang {
 .row-gap {
   display: flex;
   gap: 6px;
+}
+
+/* Assinatura */
+.site-footer {
+  margin-top: 40px;
+  padding: 24px 0 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.tagline {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 13px;
+  color: var(--route);
+}
+.site-footer nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.site-footer a,
+.about a:not(.btn) {
+  color: var(--ocean);
+  text-decoration: none;
+  font-weight: 600;
+}
+.site-footer a:hover,
+.about a:not(.btn):hover {
+  text-decoration: underline;
+}
+
+/* Sobre */
+.about {
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.about-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0 8px;
+}
+.about-symbol {
+  width: 88px;
+}
+.about-hero h1 {
+  font-size: 26px;
+}
+.about-block {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.about-block h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+.about-block ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.about-block.author .btn {
+  align-self: flex-start;
+}
+.about-block.credits {
+  padding-top: 0;
+}
+.empty .btn {
+  margin-top: 16px;
+}
+
+.sheet-title {
+  font-size: 18px;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.footer-tools .privacy {
+  flex: 1 1 260px;
+}
+.stop .gallery {
+  padding-left: 38px;
+}
+.media-add.wide {
+  width: 100%;
+  height: 44px;
+  flex-direction: row;
+  font-size: 13px;
+  gap: 8px;
+}
+.stop .meta .chip {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 13px;
 }
