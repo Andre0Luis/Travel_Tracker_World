@@ -3,7 +3,7 @@ import { buildTimeline } from '../anim/timeline'
 import { frameAt } from '../anim/frame'
 import { drawOverlay, type OverlayEnv } from '../anim/overlay'
 import { loadBrandImage, loadSprites } from '../anim/sprites'
-import { loadTripMedia, seekVideo } from '../anim/media'
+import { mediaKey, loadTripMedia, seekVideo } from '../anim/media'
 import { ensureFonts } from '../anim/fonts'
 import { applyCamera, createMap, projector, waitIdle } from '../map/stage'
 import { MAP_STYLES } from '../map/styles'
@@ -99,10 +99,11 @@ export async function exportVideo(trip: Trip, o: ExportOptions): Promise<ExportR
   const renderFrame = async (t: number, waitTiles: boolean) => {
     const st = frameAt(tl, t)
     applyCamera(map, st.camera)
-    const focusSrc = st.focus ? media.sources.get(st.focus.index) : undefined
+    const slide = st.focus?.slide
+    const focusSrc = slide ? media.sources.get(mediaKey(st.focus!.index, slide.item)) : undefined
     const jobs: Promise<void>[] = []
     if (waitTiles) jobs.push(waitIdle(map, 6000))
-    if (focusSrc?.el instanceof HTMLVideoElement) jobs.push(seekVideo(focusSrc.el, st.focus!.local))
+    if (focusSrc?.el instanceof HTMLVideoElement) jobs.push(seekVideo(focusSrc.el, slide!.local))
     await Promise.all(jobs)
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.fillStyle = styleDef.dark ? '#0d1630' : '#CFEAEC'

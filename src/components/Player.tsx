@@ -6,7 +6,8 @@ import { buildTimeline, type Timeline } from '../anim/timeline'
 import { frameAt } from '../anim/frame'
 import { drawOverlay, type OverlayEnv } from '../anim/overlay'
 import { loadBrandImage, loadSprites, type SpriteSet } from '../anim/sprites'
-import { loadTripMedia, type LoadedMedia } from '../anim/media'
+import { loadTripMedia, mediaKey, type LoadedMedia } from '../anim/media'
+import { galleryOf } from '../model/types'
 import { ensureFonts } from '../anim/fonts'
 import { applyCamera, createMap, projector } from '../map/stage'
 import { MAP_STYLES } from '../map/styles'
@@ -68,7 +69,7 @@ export function Player({ trip }: { trip: Trip }) {
     )
   }, [trip.legs])
 
-  const mediaKey = trip.stops.map((s) => s.media?.blobId ?? '').join('|')
+  const mediaSig = trip.stops.map((s) => galleryOf(s).map((m) => m.blobId).join(',')).join('|')
   useEffect(() => {
     let alive = true
     loadTripMedia(trip).then((m) => {
@@ -81,7 +82,7 @@ export function Player({ trip }: { trip: Trip }) {
       alive = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mediaKey])
+  }, [mediaSig])
   useEffect(() => () => mediaRef.current?.dispose(), [])
 
   // Mapa: recriado quando muda o estilo.
@@ -128,11 +129,13 @@ export function Player({ trip }: { trip: Trip }) {
       applyCamera(map, st.camera)
       const media = mediaRef.current?.sources ?? new Map()
       // Vídeo da parada em destaque toca junto com a animação.
-      for (const [i, src] of media) {
+      const slide = st.focus?.slide
+      const activeKey = slide ? mediaKey(st.focus!.index, slide.item) : ''
+      for (const [k, src] of media) {
         if (!(src.el instanceof HTMLVideoElement)) continue
         const v = src.el
-        if (st.focus?.index === i && playingRef.current) {
-          const want = Math.min(st.focus!.local, (v.duration || 10) - 0.05)
+        if (k === activeKey && playingRef.current) {
+          const want = Math.min(slide!.local, (v.duration || 10) - 0.05)
           if (Math.abs(v.currentTime - want) > 0.35) v.currentTime = want
           if (v.paused) v.play().catch(() => {})
         } else if (!v.paused) v.pause()

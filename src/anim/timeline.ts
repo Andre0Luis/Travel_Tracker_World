@@ -1,5 +1,5 @@
 import { boundsOf, centerOf, distanceKm, fitZoom, legPath, polyline, unwrap, type Bounds, type Polyline } from '../geo/geo'
-import type { LngLat, Stop, Transport, Trip } from '../model/types'
+import { galleryOf, type LngLat, type Stop, type Transport, type Trip } from '../model/types'
 
 export interface Viewport {
   /** Tamanho lógico (pixels CSS) da área do vídeo. */
@@ -14,8 +14,15 @@ export interface TimelineStop {
   zoom: number
   holdStart: number
   holdEnd: number
-  /** Duração do vídeo da mídia, se houver. */
-  mediaDuration?: number
+  /** Fotos e vídeos mostrados em sequência durante a parada (tempos relativos ao início dela). */
+  slides: Slide[]
+}
+
+export interface Slide {
+  item: number
+  kind: 'photo' | 'video'
+  start: number
+  end: number
 }
 
 export interface TimelineLeg {
@@ -42,7 +49,8 @@ export interface Timeline {
 export const MAX_DURATION = 60
 const INTRO = 1.4
 const HOLD = 1.5
-const HOLD_PHOTO = 2.8
+const SLIDE_PHOTO = 2.4
+const SLIDE_GAP = 0.15
 const OUTRO = 2.8
 export const MEDIA_MAX = 10
 
@@ -72,20 +80,39 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
     })
   }
 
+  // Zoom de chegada: o do trecho mais curto ao lado (a cidade aparece de perto mesmo
+  // depois de um voo longo; o voo afasta a câmera no meio do caminho).
   const stopZoom = (i: number) => {
     const adj = [legs[i - 1], legs[i]].filter(Boolean).map((l) => l.fitZoom)
-    const base = adj.length ? Math.min(...adj) : 8
-    return Math.min(11, base + 0.8)
+    const base = adj.length ? Math.max(...adj) : 8
+    return Math.max(5, Math.min(10, base + 0.8))
   }
 
+  // Cada parada mostra suas fotos e vídeos em sequência antes de partir.
+  const slidesOf = (st: Stop): Slide[] => {
+    let t = 0.35
+    return galleryOf(st).map((m, item) => {
+      const len = m.kind === 'video' ? Math.min(MEDIA_MAX, m.duration ?? 4) : SLIDE_PHOTO
+      const slide: Slide = { item, kind: m.kind, start: t, end: t + len }
+      t += len + SLIDE_GAP
+      return slide
+    })
+  }
+  const rawSlides = trip.stops.map(slidesOf)
+  const holdOf = (i: number) => {
+    const sl = rawSlides[i]
+    if (sl.length) return sl[sl.length - 1].end + 0.45
+    return i === 0 ? INTRO / speed : HOLD / Math.sqrt(speed)
+  }
   // Durações brutas, depois escaladas pela velocidade e pelo limite de 60 s.
-  const holdOf = (s: Stop) =>
-    s.media?.kind === 'video' ? Math.min(MEDIA_MAX, s.media.duration ?? 4) + 0.6 : s.media ? HOLD_PHOTO : HOLD
   const travel = legs.map((l) => travelSeconds(l.km) / speed)
-  const holds = trip.stops.map((s, i) => (i === 0 ? Math.max(INTRO / speed, s.media ? holdOf(s) : 0) : holdOf(s) / Math.sqrt(speed)))
-  const fixed = OUTRO
-  const raw = travel.reduce((a, b) => a + b, 0) + holds.reduce((a, b) => a + b, 0) + fixed
-  const k = raw > MAX_DURATION ? (MAX_DURATION - fixed) / (raw - fixed) : 1
+  const holds = trip.stops.map((_, i) => holdOf(i))
+  // Acima de 60 s, encurta primeiro os trechos (até 45%) para não cortar fotos e vídeos.
+  const budget = MAX_DURATION - OUTRO
+  const travelSum = travel.reduce((a, b) => a + b, 0)
+  const holdSum = holds.reduce((a, b) => a + b, 0)
+  const kt = travelSum + holdSum > budget && travelSum > 0 ? Math.max(0.45, Math.min(1, (budget - holdSum) / travelSum)) : 1
+  const kh = travelSum * kt + holdSum > budget && holdSum > 0 ? (budget - travelSum * kt) / holdSum : 1
 
   let t = 0
   const stops: TimelineStop[] = []
@@ -93,19 +120,19 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
     if (i > 0) {
       const leg = legs[i - 1]
       leg.start = t
-      t += travel[i - 1] * k
+      t += travel[i - 1] * kt
       leg.end = t
     }
     const s = trip.stops[i]
     const holdStart = t
-    t += holds[i] * k
+    t += holds[i] * kh
     stops.push({
       stop: s,
       coord: coords[i],
       zoom: stopZoom(i),
       holdStart,
       holdEnd: t,
-      mediaDuration: s.media?.kind === 'video' ? Math.min(MEDIA_MAX, s.media.duration ?? 4) : undefined,
+      slides: rawSlides[i].map((sl) => ({ ...sl, start: sl.start * kh, end: sl.end * kh })),
     })
   }
 

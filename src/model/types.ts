@@ -17,6 +17,10 @@ export interface StopMedia {
   height?: number
 }
 
+export type StopKind = 'city' | 'mountain'
+
+export const MAX_MEDIA_PER_STOP = 6
+
 export interface Stop {
   id: string
   name: string
@@ -25,7 +29,30 @@ export interface Stop {
   coord: LngLat
   /** Data de chegada (ISO, só a data). */
   date?: string
+  /** Fotos e vídeos curtos do lugar, mostrados na chegada antes de partir. */
+  gallery?: StopMedia[]
+  /** Montanha mostra o pico e a altitude. */
+  kind?: StopKind
+  /** Altitude em metros (montanhas). */
+  altitude?: number
+  /** @deprecated versão antiga com uma só mídia; lida por migrateTrip. */
   media?: StopMedia
+}
+
+export function galleryOf(s: Stop): StopMedia[] {
+  return s.gallery ?? (s.media ? [s.media] : [])
+}
+
+/** Atualiza viagens salvas em versões anteriores. */
+export function migrateTrip(t: Trip): Trip {
+  return {
+    ...t,
+    stops: t.stops.map((s) => {
+      if (!s.media) return s
+      const { media, ...rest } = s
+      return { ...rest, gallery: rest.gallery ?? [media] }
+    }),
+  }
 }
 
 export interface Leg {

@@ -1,44 +1,46 @@
 import { getBlob } from '../storage/db'
-import type { Trip } from '../model/types'
+import { galleryOf, type Trip } from '../model/types'
 import type { MediaSource } from './overlay'
 
+export const mediaKey = (stop: number, item: number) => `${stop}:${item}`
+
 export interface LoadedMedia {
-  sources: Map<number, MediaSource>
+  /** Chave: mediaKey(parada, item). */
+  sources: Map<string, MediaSource>
   dispose: () => void
 }
 
 /** Carrega as fotos e vídeos das paradas. Se um falhar, a parada segue sem mídia. */
 export async function loadTripMedia(trip: Trip): Promise<LoadedMedia> {
-  const sources = new Map<number, MediaSource>()
+  const sources = new Map<string, MediaSource>()
   const urls: string[] = []
+  const jobs = trip.stops.flatMap((s, i) => galleryOf(s).map((m, j) => ({ m, key: mediaKey(i, j) })))
   await Promise.all(
-    trip.stops.map(async (s, i) => {
-      if (!s.media) return
+    jobs.map(async ({ m, key }) => {
       try {
-        const blob = await getBlob(s.media.blobId)
+        const blob = await getBlob(m.blobId)
         if (!blob) return
         const url = URL.createObjectURL(blob)
         urls.push(url)
-        if (s.media.kind === 'photo') {
+        if (m.kind === 'photo') {
           const img = new Image()
           img.src = url
           await img.decode()
-          sources.set(i, { el: img, w: img.naturalWidth, h: img.naturalHeight })
+          sources.set(key, { el: img, w: img.naturalWidth, h: img.naturalHeight })
         } else {
           const v = document.createElement('video')
           v.muted = true
           v.playsInline = true
           v.preload = 'auto'
-          v.crossOrigin = 'anonymous'
           v.src = url
           await new Promise<void>((res, rej) => {
             v.onloadeddata = () => res()
             v.onerror = () => rej(new Error('video'))
           })
-          sources.set(i, { el: v, w: v.videoWidth, h: v.videoHeight })
+          sources.set(key, { el: v, w: v.videoWidth, h: v.videoHeight })
         }
       } catch {
-        /* sem mídia nesta parada */
+        /* sem esta mídia: a parada segue com as outras */
       }
     }),
   )

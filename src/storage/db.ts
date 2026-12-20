@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { Trip } from '../model/types'
+import { galleryOf, migrateTrip, type Trip } from '../model/types'
 
 interface TTWSchema extends DBSchema {
   trips: { key: string; value: Trip; indexes: { updatedAt: number } }
@@ -20,12 +20,13 @@ function db() {
 }
 
 export async function listTrips(): Promise<Trip[]> {
-  const all = await (await db()).getAll('trips')
+  const all = (await (await db()).getAll('trips')).map(migrateTrip)
   return all.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
 export async function getTrip(id: string): Promise<Trip | undefined> {
-  return (await db()).get('trips', id)
+  const t = await (await db()).get('trips', id)
+  return t && migrateTrip(t)
 }
 
 export async function saveTrip(trip: Trip): Promise<void> {
@@ -35,7 +36,7 @@ export async function saveTrip(trip: Trip): Promise<void> {
 export async function deleteTrip(trip: Trip): Promise<void> {
   const d = await db()
   const tx = d.transaction(['trips', 'blobs'], 'readwrite')
-  for (const s of trip.stops) if (s.media) await tx.objectStore('blobs').delete(s.media.blobId)
+  for (const s of trip.stops) for (const m of galleryOf(s)) await tx.objectStore('blobs').delete(m.blobId)
   await tx.objectStore('trips').delete(trip.id)
   await tx.done
 }
@@ -76,9 +77,9 @@ export async function exportBackup(): Promise<Blob> {
   const blobs: Backup['blobs'] = {}
   for (const t of trips)
     for (const s of t.stops)
-      if (s.media) {
-        const b = await getBlob(s.media.blobId)
-        if (b) blobs[s.media.blobId] = { type: b.type, data: await blobToBase64(b) }
+      for (const m of galleryOf(s)) {
+        const b = await getBlob(m.blobId)
+        if (b) blobs[m.blobId] = { type: b.type, data: await blobToBase64(b) }
       }
   const backup: Backup = { app: 'travel-tracker-world', version: 1, exportedAt: new Date().toISOString(), trips, blobs }
   return new Blob([JSON.stringify(backup)], { type: 'application/json' })

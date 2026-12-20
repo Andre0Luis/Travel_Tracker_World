@@ -1,4 +1,4 @@
-import type { LngLat } from '../model/types'
+import { galleryOf, type LngLat } from '../model/types'
 import type { FrameState } from './frame'
 import type { SpriteSet } from './sprites'
 import type { Timeline } from './timeline'
@@ -20,7 +20,7 @@ export interface OverlayEnv {
   project: (ll: LngLat) => { x: number; y: number }
   sprites: SpriteSet
   watermark?: HTMLImageElement
-  media: Map<number, MediaSource>
+  media: Map<string, MediaSource>
   routeColor: string
   dark: boolean
   locale: string
@@ -139,6 +139,7 @@ function drawPins(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, e
     ctx.arc(q.x, q.y, r, 0, Math.PI * 2)
     ctx.fillStyle = OCEAN
     ctx.fill()
+    if (s.stop.kind === 'mountain') drawMountainGlyph(ctx, q.x, q.y + r * 0.05, r * 0.62, '#FFFFFF')
     // Nome pequeno das paradas já visitadas (some quando a parada está em destaque).
     if (st.focus?.index === i && st.focus.alpha > 0.05) continue
     ctx.font = `600 ${unit * 2.9}px Inter, sans-serif`
@@ -237,27 +238,97 @@ function drawVehicle(ctx: CanvasRenderingContext2D, st: FrameState, env: Overlay
   ctx.restore()
 }
 
+function drawMountainGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
+  ctx.beginPath()
+  ctx.moveTo(x - size, y + size * 0.7)
+  ctx.lineTo(x - size * 0.25, y - size * 0.7)
+  ctx.lineTo(x + size * 0.15, y - size * 0.05)
+  ctx.lineTo(x + size * 0.45, y - size * 0.4)
+  ctx.lineTo(x + size, y + size * 0.7)
+  ctx.closePath()
+  ctx.fillStyle = color
+  ctx.fill()
+  // Neve no pico.
+  ctx.beginPath()
+  ctx.moveTo(x - size * 0.48, y - size * 0.25)
+  ctx.lineTo(x - size * 0.25, y - size * 0.7)
+  ctx.lineTo(x - size * 0.02, y - size * 0.36)
+  ctx.closePath()
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fill()
+}
+
 function drawFocus(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, env: OverlayEnv, unit: number) {
   const f = st.focus
   if (!f || f.alpha <= 0) return
   const s = tl.stops[f.index]
-  const media = env.media.get(f.index)
+  const stop = s.stop
+  const slide = f.slide
+  const media = slide ? env.media.get(`${f.index}:${slide.item}`) : undefined
+  const item = slide ? galleryOf(stop)[slide.item] : undefined
   const { w, h } = env
+  const square = w / h > 0.8
   ctx.save()
   ctx.globalAlpha = f.alpha
   const pop = 0.92 + 0.08 * f.alpha
 
-  let cardBottom = h * 0.14
-  if (media) {
-    const square = w / h > 0.8
-    const cw = square ? w * 0.48 : w * 0.66
+  // Nome do lugar no alto (montanha ganha o pico e a altitude).
+  const mountain = stop.kind === 'mountain'
+  const nameY = square ? h * 0.1 : h * 0.12
+  ctx.save()
+  ctx.font = `800 ${unit * 4.6}px Sora, sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const tw = Math.min(ctx.measureText(stop.name).width, w * 0.8)
+  const icon = mountain ? unit * 6 : 0
+  ctx.translate(w / 2, nameY)
+  ctx.scale(pop, pop)
+  roundRect(ctx, -tw / 2 - unit * 3 - icon / 2, -unit * 4.2, tw + unit * 6 + icon, unit * 8.4, unit * 4.2)
+  ctx.fillStyle = INK
+  ctx.fill()
+  if (mountain) drawMountainGlyph(ctx, -tw / 2 - icon / 2 + unit * 0.6, 0, unit * 2.2, SUN)
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillText(stop.name, icon / 2, unit * 0.2, w * 0.8)
+  ctx.restore()
+
+  // Linha de baixo: altitude e data.
+  const parts: string[] = []
+  if (mountain && stop.altitude) parts.push(`▲ ${Math.round(stop.altitude).toLocaleString(env.locale)} m`)
+  const date = formatDate(item?.takenAt ?? stop.date, env.locale)
+  let badgeY = nameY + unit * 5.6
+  if (parts.length) {
+    ctx.save()
+    ctx.font = `800 ${unit * 2.3}px Sora, sans-serif`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    const label = parts.join('  ')
+    const lw = ctx.measureText(label).width + unit * 3.2
+    roundRect(ctx, w / 2 - lw / 2, badgeY - unit * 1.2, lw, unit * 3.8, unit * 1.9)
+    ctx.fillStyle = SUN
+    ctx.fill()
+    ctx.fillStyle = INK
+    ctx.fillText(label, w / 2, badgeY + unit * 0.75)
+    ctx.restore()
+    badgeY += unit * 4.4
+  }
+  if (date && !media) {
+    ctx.font = `700 ${unit * 1.9}px Sora, sans-serif`
+    const bw = ctx.measureText(date).width + unit * 1.9 * 2.2 * 1.45
+    drawDateBadge(ctx, date, w / 2 - bw / 2, badgeY, unit * 1.9)
+  }
+
+  if (media && slide) {
+    const cw = square ? w * 0.46 : w * 0.68
     const ch = cw * 1.25
     const cx = w / 2
-    const cy = square ? h * 0.42 : h * 0.4
+    const cy = square ? h * 0.56 : h * 0.5
+    const sp = 0.94 + 0.06 * slide.alpha
     ctx.save()
+    ctx.globalAlpha = f.alpha * slide.alpha
     ctx.translate(cx, cy)
-    ctx.scale(pop, pop)
-    ctx.rotate(-0.03)
+    ctx.scale(sp, sp)
+    // Cada foto entra levemente girada para um lado, como fotos espalhadas na mesa.
+    ctx.rotate(slide.item % 2 ? 0.035 : -0.03)
     ctx.shadowColor = 'rgba(11,19,40,0.35)'
     ctx.shadowBlur = unit * 4
     ctx.shadowOffsetY = unit * 1.2
@@ -267,10 +338,11 @@ function drawFocus(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, 
     ctx.shadowColor = 'transparent'
     roundRect(ctx, -cw / 2, -ch / 2, cw, ch, unit * 1.6)
     ctx.clip()
-    // Preenche o cartão sem distorcer (cover).
     const k = Math.max(cw / media.w, ch / media.h)
-    const dw = media.w * k
-    const dh = media.h * k
+    // Foto parada ganha um zoom lento (efeito Ken Burns).
+    const kb = item?.kind === 'photo' ? 1 + Math.min(1, slide.local / 2.6) * 0.06 : 1
+    const dw = media.w * k * kb
+    const dh = media.h * k * kb
     try {
       ctx.drawImage(media.el, -dw / 2, -dh / 2, dw, dh)
     } catch {
@@ -278,33 +350,22 @@ function drawFocus(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, 
       ctx.fillRect(-cw / 2, -ch / 2, cw, ch)
     }
     ctx.restore()
-    const date = formatDate(s.stop.media?.takenAt ?? s.stop.date, env.locale)
+    ctx.save()
+    ctx.globalAlpha = f.alpha * slide.alpha
     if (date) drawDateBadge(ctx, date, cx - cw / 2 + unit * 1.5, cy + ch / 2 - unit * 6.2, unit * 1.9)
-    cardBottom = cy + ch / 2 + unit * 2
-  }
-
-  // Nome da cidade.
-  ctx.save()
-  ctx.font = `800 ${unit * 4.6}px Sora, sans-serif`
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const name = s.stop.name
-  const nameY = media ? cardBottom + unit * 5 : h * 0.2
-  const tw = Math.min(ctx.measureText(name).width, w * 0.86)
-  ctx.translate(w / 2, nameY)
-  ctx.scale(pop, pop)
-  roundRect(ctx, -tw / 2 - unit * 3, -unit * 4.2, tw + unit * 6, unit * 8.4, unit * 4.2)
-  ctx.fillStyle = INK
-  ctx.fill()
-  ctx.fillStyle = '#FFFFFF'
-  ctx.fillText(name, 0, unit * 0.2, w * 0.86)
-  ctx.restore()
-
-  const sub = media ? undefined : formatDate(s.stop.date, env.locale)
-  if (sub) {
-    ctx.font = `700 ${unit * 1.9}px Sora, sans-serif`
-    const bw = ctx.measureText(sub).width + unit * 1.9 * 2.2 * 1.45
-    drawDateBadge(ctx, sub, w / 2 - bw / 2, nameY + unit * 5.4, unit * 1.9)
+    // Pontinhos: quantas fotos e vídeos esta parada tem.
+    if (slide.count > 1) {
+      const r = unit * 0.8
+      const gap = unit * 2.6
+      const x0 = cx - ((slide.count - 1) * gap) / 2
+      for (let i = 0; i < slide.count; i++) {
+        ctx.beginPath()
+        ctx.arc(x0 + i * gap, cy + ch / 2 + unit * 4, i === slide.item ? r * 1.3 : r, 0, Math.PI * 2)
+        ctx.fillStyle = i === slide.item ? '#FFFFFF' : 'rgba(255,255,255,0.55)'
+        ctx.fill()
+      }
+    }
+    ctx.restore()
   }
   ctx.restore()
 }
