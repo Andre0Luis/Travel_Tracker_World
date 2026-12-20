@@ -106,6 +106,28 @@ export async function renderNow(map: MLMap, timeoutMs = 6000): Promise<void> {
   if (performance.now() - t0 > 40) map.redraw()
 }
 
+/**
+ * Espera o mapa ficar pronto para o primeiro quadro. Com a aba em segundo plano o
+ * navegador para de desenhar sozinho e o evento 'load' nunca chega, então desenhamos
+ * na mão até o estilo e os pedaços do mapa chegarem.
+ */
+export async function waitMapReady(map: MLMap, timeoutMs = 20000): Promise<void> {
+  const t0 = performance.now()
+  const styleReady = () => Boolean((map as unknown as { style?: { _loaded?: boolean } }).style?._loaded)
+  while (!map.loaded() && performance.now() - t0 < timeoutMs) {
+    if (styleReady()) {
+      try {
+        map.redraw()
+      } catch {
+        /* ainda montando */
+      }
+      if (map.areTilesLoaded() && map.isStyleLoaded()) return
+    }
+    await backgroundSleep(100)
+  }
+  if (!map.loaded() && !styleReady()) throw new Error('map timeout')
+}
+
 export function waitIdle(map: MLMap, timeoutMs = 4000): Promise<void> {
   return new Promise((resolve) => {
     let done = false
