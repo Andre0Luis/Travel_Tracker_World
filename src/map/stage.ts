@@ -64,6 +64,48 @@ export function projector(map: MLMap): (ll: LngLat) => { x: number; y: number } 
 }
 
 /** Espera o mapa terminar de desenhar (tiles carregados), com limite de tempo. */
+/**
+ * Espera sem depender do requestAnimationFrame nem dos timers da aba (que o navegador
+ * congela quando a aba vai para segundo plano): um worker conta o tempo.
+ */
+let timerWorker: Worker | null = null
+let timerSeq = 0
+const timerWaiters = new Map<number, () => void>()
+export function backgroundSleep(ms: number): Promise<void> {
+  try {
+    if (!timerWorker) {
+      const src = 'onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])'
+      timerWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })))
+      timerWorker.onmessage = (e: MessageEvent<number>) => {
+        timerWaiters.get(e.data)?.()
+        timerWaiters.delete(e.data)
+      }
+    }
+    const id = ++timerSeq
+    return new Promise((r) => {
+      timerWaiters.set(id, r)
+      timerWorker!.postMessage([id, ms])
+    })
+  } catch {
+    return new Promise((r) => setTimeout(r, ms))
+  }
+}
+
+/**
+ * Desenha o quadro na hora (sem esperar o próximo quadro da tela). Se faltar algum
+ * pedaço do mapa, espera chegar e desenha de novo. Mais rápido e funciona com a aba
+ * em segundo plano.
+ */
+export async function renderNow(map: MLMap, timeoutMs = 6000): Promise<void> {
+  const t0 = performance.now()
+  map.redraw()
+  while (!map.areTilesLoaded() && performance.now() - t0 < timeoutMs) {
+    await backgroundSleep(40)
+    map.redraw()
+  }
+  if (performance.now() - t0 > 40) map.redraw()
+}
+
 export function waitIdle(map: MLMap, timeoutMs = 4000): Promise<void> {
   return new Promise((resolve) => {
     let done = false

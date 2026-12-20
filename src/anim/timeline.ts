@@ -95,7 +95,9 @@ const SLIDE_GAP = 0.15
 /** Final: afasta e mostra o resumo, depois a marca se monta na tela. */
 export const END_CARD_AT = 3.4
 export const END_CARD_LEN = 2.8
-const OUTRO = END_CARD_AT + END_CARD_LEN
+/** Tempo com o cartão final já completo (logo, assinatura e link), para dar tempo de ler. */
+export const END_CARD_HOLD = 1.8
+const OUTRO = END_CARD_AT + END_CARD_LEN + END_CARD_HOLD
 export const MEDIA_MAX = 10
 
 /** Trechos curtos também ganham tempo suficiente para o veículo andar sem pressa. */

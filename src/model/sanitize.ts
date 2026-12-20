@@ -105,7 +105,17 @@ export function sanitizeTrip(v: unknown): Trip | undefined {
       relief: st.relief === false ? false : true,
       zoom: st.zoom === 'close' || st.zoom === 'closer' || st.zoom === 'normal' ? st.zoom : undefined,
       aspect: st.aspect === '1:1' ? '1:1' : '9:16',
+      music: st.music === 'chill' || st.music === 'none' ? st.music : undefined,
+      ...(st.hideAiCredit === true ? { hideAiCredit: true } : {}),
     },
     source: o.source === 'google' ? 'google' : 'manual',
+    ...(cleanAiName(o.aiBy) ? { aiBy: cleanAiName(o.aiBy) } : {}),
   }
+}
+
+/** Nome curto da IA, só letras, números, espaço, ponto e hífen. */
+export function cleanAiName(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined
+  const s = v.replace(/[^\p{L}\p{N} .\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30)
+  return s.length >= 2 ? s : undefined
 }

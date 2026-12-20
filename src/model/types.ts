@@ -106,7 +106,13 @@ export interface TripStyle {
   relief?: boolean
   /** Zoom na chegada de cada parada (montanhas chegam ainda mais perto e dão a volta no pico). */
   zoom?: StopZoom
+  /** Música de fundo (sem valor = animada). */
+  music?: 'happy' | 'chill' | 'none'
+  /** Esconde o crédito "Roteiro criado com ..." no fim do vídeo. */
+  hideAiCredit?: boolean
 }
+
+export const musicOf = (s: TripStyle) => s.music ?? 'happy'
 
 export interface Trip {
   id: string
@@ -119,6 +125,8 @@ export interface Trip {
   style: TripStyle
   /** De onde a viagem veio. */
   source?: 'manual' | 'google'
+  /** Nome da IA que montou o roteiro (aparece no fim do vídeo). */
+  aiBy?: string
 }
 
 export const ROUTE_COLORS = ['#F25C2A', '#0E7C86', '#FFC145', '#14213D', '#E23D6E', '#FFFFFF']

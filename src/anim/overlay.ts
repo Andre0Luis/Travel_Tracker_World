@@ -24,6 +24,8 @@ export interface OverlayEnv {
   routeColor: string
   dark: boolean
   locale: string
+  /** IA que montou o roteiro, mostrada no cartão final. */
+  aiBy?: string
 }
 
 const CAL_D = [
@@ -215,38 +217,64 @@ function drawVehicle(ctx: CanvasRenderingContext2D, st: FrameState, env: Overlay
   const img = frames[Math.floor(t * fps) % frames.length]
   let bob = 0
   let rot = 0
+  // Estica e achata (squash & stretch) para o veículo parecer de brinquedo e cheio de energia.
+  let sqx = 1
+  let sqy = 1
+  /** Pulinho: 0 no chão, 1 no alto. */
+  const hop = (period: number, phase = 0) => Math.abs(Math.sin(((t + phase) / period) * Math.PI))
+  const squash = (h: number, amount: number) => {
+    // Achata ao tocar o chão e estica no ar.
+    const land = Math.max(0, 1 - h * 4)
+    sqy = 1 - land * amount + h * amount * 0.5
+    sqx = 1 + land * amount * 0.8 - h * amount * 0.3
+  }
   switch (v.transport) {
-    case 'boat':
-      bob = Math.sin(t * 3.2) * unit * 0.35
-      rot = Math.sin(t * 2.1) * 0.05
+    case 'boat': {
+      // Ondas: sobe e desce com balanço forte e um pulinho de vez em quando.
+      const h = hop(0.7)
+      bob = -h * unit * 0.6 + Math.sin(t * 3.2) * unit * 0.3
+      rot = Math.sin(t * 2.6) * 0.1
+      squash(h, 0.06)
       break
+    }
     case 'plane': {
-      bob = Math.sin(t * 2.4) * unit * 0.25 * (0.4 + v.altitude)
-      // Inclina nas curvas da tela (banking), além de um balanço leve.
+      bob = Math.sin(t * 3) * unit * 0.5 * (0.4 + v.altitude) + Math.sin(t * 23) * unit * 0.05
+      // Inclina nas curvas da tela (banking), além de um balanço brincalhão.
       const a1 = Math.atan2(pos.y - a.y, pos.x - a.x)
       const a2 = Math.atan2(b.y - pos.y, b.x - pos.x)
       let turn = a2 - a1
       if (turn > Math.PI) turn -= Math.PI * 2
       if (turn < -Math.PI) turn += Math.PI * 2
-      rot = Math.max(-0.14, Math.min(0.14, turn * 1.5)) * (mirror ? -1 : 1) + Math.sin(t * 1.7) * 0.02
+      rot = Math.max(-0.16, Math.min(0.16, turn * 1.5)) * (mirror ? -1 : 1) + Math.sin(t * 2.2) * 0.05
       break
     }
-    case 'walk':
-      bob = -Math.abs(Math.sin(t * Math.PI * 3)) * unit * 0.4
+    case 'walk': {
+      const h = hop(0.33)
+      bob = -h * unit * 0.9
+      rot = Math.sin(t * Math.PI * 3) * 0.08
+      squash(h, 0.1)
       break
-    case 'bike':
-      bob = Math.sin(t * 9) * unit * 0.12
+    }
+    case 'bike': {
+      const h = hop(0.28)
+      bob = -h * unit * 0.55 + Math.sin(t * 47) * unit * 0.06
+      rot = Math.sin(t * 7) * 0.06
+      squash(h, 0.08)
       break
+    }
     default: {
-      // Suspensão: tremidinha da estrada e um leve balanço da carroceria.
-      bob = (Math.sin(t * 14) * 0.12 + Math.sin(t * 5.3) * 0.08) * unit
-      rot = Math.sin(t * 4.1) * 0.012
+      // Carro, van, ônibus e trem: pulinhos na estrada, motor vibrando e a carroceria rebolando.
+      const period = v.transport === 'bus' || v.transport === 'train' ? 0.55 : 0.42
+      const h = hop(period)
+      bob = -h * unit * (v.transport === 'train' ? 0.45 : 1.05) + Math.sin(t * 52) * unit * 0.09
+      rot = Math.sin(t * 6.3) * 0.07 + Math.sin(t * 31) * 0.012
+      squash(h, v.transport === 'train' ? 0.05 : 0.12)
     }
   }
   ctx.save()
   ctx.translate(pos.x, pos.y - lift + bob)
   ctx.rotate(rot)
-  ctx.scale((mirror ? -1 : 1) * scale, scale)
+  ctx.scale((mirror ? -1 : 1) * scale * sqx, scale * sqy)
   // Âncora: base do veículo (~80% da altura da imagem) no ponto da rota.
   ctx.drawImage(img, -size / 2, -size * 0.8, size, size)
   ctx.restore()
@@ -790,6 +818,12 @@ export function drawEndCard(ctx: CanvasRenderingContext2D, p: number, env: Overl
       ctx.fillStyle = 'rgba(255,255,255,0.92)'
       ctx.font = `600 ${unit * 2.3}px Inter, sans-serif`
       ctx.fillText(APP_HOST, w / 2, y + unit * 7.5, w * 0.9)
+      if (env.aiBy) {
+        const lbl = { pt: 'Roteiro criado com', en: 'Itinerary created with', es: 'Itinerario creado con' }[env.locale.slice(0, 2) as 'pt'] ?? 'Itinerary created with'
+        ctx.fillStyle = SUN
+        ctx.font = `600 ${unit * 2.1}px Inter, sans-serif`
+        ctx.fillText(`✨ ${lbl} ${env.aiBy}`, w / 2, y + unit * 11, w * 0.9)
+      }
     }
   }
   ctx.restore()
