@@ -23,7 +23,7 @@ describe('sanitizeTrip', () => {
     expect(t.stops[1].altitude).toBeUndefined()
     expect(t.stops[1].date).toBeUndefined()
     expect(t.legs).toEqual([{ transport: 'plane' }])
-    expect(t.style).toEqual({ map: 'light', routeColor: '#F25C2A', speed: 1, aspect: '1:1' })
+    expect(t.style).toEqual({ map: 'light', routeColor: '#F25C2A', speed: 1, aspect: '1:1', relief: true })
   })
 
   it('recusa viagem sem id válido', () => {
