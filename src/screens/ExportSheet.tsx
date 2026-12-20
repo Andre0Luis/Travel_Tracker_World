@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { Trip } from '../model/types'
-import { exportVideo, hasMediaRecorder, hasWebCodecs, outputSize, type ExportResult, type Fps, type Resolution } from '../export/exportVideo'
+import { exportVideo, hasMediaRecorder, hasWebCodecs, outputSize, type ExportResult, type Resolution } from '../export/exportVideo'
 import { Icon } from '../components/Icons'
 
 type State =
@@ -25,7 +25,6 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
   const webcodecs = hasWebCodecs()
   const supported = webcodecs || hasMediaRecorder()
   const [resolution, setResolution] = useState<Resolution>('1080p')
-  const [fps, setFps] = useState<Fps>(30)
   const [state, setState] = useState<State>({ k: 'idle' })
   const abortRef = useRef<AbortController | null>(null)
 
@@ -46,7 +45,7 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
     try {
       const result = await exportVideo(trip, {
         resolution,
-        fps,
+        fps: 30,
         locale,
         signal: ctrl.signal,
         onProgress: (p) => setState({ k: 'running', p }),
@@ -106,16 +105,6 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
                       {(['1080p', '2k'] as Resolution[]).map((r) => (
                         <button key={r} className="chip" aria-pressed={resolution === r} onClick={() => setResolution(r)}>
                           {r === '2k' ? '2K' : '1080p'} · {outputSize(trip, r).W}×{outputSize(trip, r).H}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="field-label">{t('export.fps')}</span>
-                    <div className="chip-row">
-                      {([30, 60] as Fps[]).map((f) => (
-                        <button key={f} className="chip" aria-pressed={fps === f} onClick={() => setFps(f)}>
-                          {f} fps
                         </button>
                       ))}
                     </div>

@@ -80,6 +80,10 @@ export interface Leg {
 export type MapStyleId = 'light' | 'dark' | 'colorful' | 'satellite'
 export type AspectId = '9:16' | '1:1'
 
+export type StopZoom = 'normal' | 'close' | 'closer'
+
+export const STOP_ZOOMS: StopZoom[] = ['normal', 'close', 'closer']
+
 export interface TripStyle {
   map: MapStyleId
   routeColor: string
@@ -88,6 +92,8 @@ export interface TripStyle {
   aspect: AspectId
   /** Relevo: sombra nas montanhas e câmera inclinada em 3D nas paradas de montanha. */
   relief?: boolean
+  /** Zoom na chegada de cada parada (montanhas chegam ainda mais perto e dão a volta no pico). */
+  zoom?: StopZoom
 }
 
 export interface Trip {

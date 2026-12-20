@@ -104,6 +104,7 @@ export function sanitizeTrip(v: unknown): Trip | undefined {
       routeColor: typeof st.routeColor === 'string' && COLOR_RE.test(st.routeColor) ? st.routeColor : DEFAULT_STYLE.routeColor,
       speed: num(st.speed, 0.25, 4) ?? DEFAULT_STYLE.speed,
       relief: st.relief === false ? false : true,
+      zoom: st.zoom === 'close' || st.zoom === 'closer' || st.zoom === 'normal' ? st.zoom : undefined,
       aspect: st.aspect === '1:1' ? '1:1' : '9:16',
     },
     source: o.source === 'google' ? 'google' : 'manual',

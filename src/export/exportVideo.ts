@@ -9,7 +9,8 @@ import { applyCamera, createMap, projector, waitIdle } from '../map/stage'
 import { MAP_STYLES } from '../map/styles'
 
 export type Resolution = '1080p' | '2k'
-export type Fps = 30 | 60
+/** Sempre 30 fps (escolha do dono do app: arquivo menor e export mais rápido). */
+export type Fps = 30
 
 export interface ExportOptions {
   resolution: Resolution
