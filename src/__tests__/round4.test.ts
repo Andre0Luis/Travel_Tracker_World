@@ -176,3 +176,13 @@ describe('estatísticas de uso', () => {
     expect(decodeURIComponent(t.find((x) => x.id === 'facebook')!.href)).toContain('https://a.app/?src=facebook')
   })
 })
+
+import { cleanAiName } from '../model/sanitize'
+describe('crédito da IA no link mágico', () => {
+  it('lê ?ia= e limpa o nome', () => {
+    expect(parseMagicLink('titulo=T&p=A@1,2&p=B@3,4&ia=Muse')!.ai).toBe('Muse')
+    expect(parseMagicLink('p=A@1,2&p=B@3,4')!.ai).toBeUndefined()
+    expect(cleanAiName('<script>Chat GPT</script>')).toBe('scriptChat GPTscript')
+    expect(cleanAiName('x')).toBeUndefined()
+  })
+})

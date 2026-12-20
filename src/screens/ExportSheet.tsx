@@ -5,11 +5,7 @@ import type { Trip } from '../model/types'
 import { exportVideo, hasMediaRecorder, hasWebCodecs, outputSize, type ExportResult, type Resolution } from '../export/exportVideo'
 import { Icon } from '../components/Icons'
 
-type State =
-  | { k: 'idle' }
-  | { k: 'running'; p: number }
-  | { k: 'done'; result: ExportResult; url: string; file: File }
-  | { k: 'error'; msg: string }
+type State = { k: 'idle' } | { k: 'running'; p: number } | { k: 'done'; result: ExportResult; url: string; file: File } | { k: 'error'; msg: string }
 
 function fileName(trip: Trip, ext: string) {
   const base = trip.title
@@ -43,20 +39,39 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
     const ctrl = new AbortController()
     abortRef.current = ctrl
     setState({ k: 'running', p: 0 })
+    // Pode sair da tela: avisamos com uma notificação quando o vídeo ficar pronto.
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission().catch(() => {})
+    const lock = await (navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }).wakeLock
+      ?.request('screen')
+      .catch(() => null)
+    const baseTitle = document.title
+    let lastPct = -1
+    const progress = (p: number) => {
+      setState({ k: 'running', p })
+      const pct = Math.floor(p * 100)
+      if (pct !== lastPct) {
+        lastPct = pct
+        document.title = `(${pct}%) ${baseTitle}`
+      }
+    }
     try {
       const result = await exportVideo(trip, {
         resolution,
         fps: 30,
         locale,
         signal: ctrl.signal,
-        onProgress: (p) => setState({ k: 'running', p }),
+        onProgress: progress,
       })
       const file = new File([result.blob], fileName(trip, result.ext), { type: result.blob.type })
       setState({ k: 'done', result, url: URL.createObjectURL(result.blob), file })
       trackExport(trip)
+      notifyDone(t('export.notify.title'), t('export.notify.body', { title: trip.title }))
     } catch (e) {
       if ((e as Error).name === 'AbortError') setState({ k: 'idle' })
       else setState({ k: 'error', msg: (e as Error).message || String(e) })
+    } finally {
+      document.title = baseTitle
+      void lock?.release().catch(() => {})
     }
   }
 
@@ -96,7 +111,11 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
       <div style={{ overflowY: 'auto' }}>
         <div className="export-panel">
           {!supported && <p>{t('export.unsupported')}</p>}
-          {supported && !webcodecs && <p className="banner" style={{ borderRadius: 12 }}>{t('export.fallback')}</p>}
+          {supported && !webcodecs && (
+            <p className="banner" style={{ borderRadius: 12 }}>
+              {t('export.fallback')}
+            </p>
+          )}
 
           {supported && (state.k === 'idle' || state.k === 'error') && (
             <>
@@ -105,9 +124,15 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
                   <div>
                     <span className="field-label">{t('export.resolution')}</span>
                     <div className="chip-row">
-                      {(['1080p', '2k'] as Resolution[]).map((r) => (
-                        <button key={r} className="chip" aria-pressed={resolution === r} onClick={() => setResolution(r)} data-tip={t(`tip.res.${r}`)}>
-                          {r === '2k' ? '2K' : '1080p'} · {outputSize(trip, r).W}×{outputSize(trip, r).H}
+                      {(['720p', '1080p', '2k'] as Resolution[]).map((r) => (
+                        <button
+                          key={r}
+                          className="chip"
+                          aria-pressed={resolution === r}
+                          onClick={() => setResolution(r)}
+                          data-tip={t(r === '2k' ? 'tip.res.2k' : r === '720p' ? 'tip.res.720p' : 'tip.res.1080p')}
+                        >
+                          {r === '2k' ? '2K' : r === '720p' ? `⚡ ${t('export.fast')}` : '1080p'} · {outputSize(trip, r).W}×{outputSize(trip, r).H}
                         </button>
                       ))}
                     </div>
@@ -158,4 +183,24 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
       </div>
     </div>
   )
+}
+
+/** Avisa que o vídeo ficou pronto quando a pessoa está em outra aba ou app. */
+function notifyDone(title: string, body: string) {
+  if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return
+  const opts = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'ttw-export' }
+  // No celular a notificação precisa sair pelo service worker.
+  navigator.serviceWorker
+    ?.getRegistration()
+    .then(async (reg) => {
+      if (reg) await reg.showNotification(title, opts)
+      else new Notification(title, opts)
+    })
+    .catch(() => {
+      try {
+        new Notification(title, opts)
+      } catch {
+        /* sem notificação */
+      }
+    })
 }

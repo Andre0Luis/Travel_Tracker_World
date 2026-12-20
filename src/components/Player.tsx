@@ -12,6 +12,8 @@ import { ensureFonts } from '../anim/fonts'
 import { applyCamera, createMap, projector } from '../map/stage'
 import { MAP_STYLES } from '../map/styles'
 import { Icon } from './Icons'
+import { MusicPlayer, renderMusic } from '../audio/music'
+import { musicOf } from '../model/types'
 
 const ASPECTS = { '9:16': 9 / 16, '1:1': 1 } as const
 
@@ -51,6 +53,8 @@ export function Player({ trip }: { trip: Trip }) {
   const [watermarks, setWatermarks] = useState<{ light?: HTMLImageElement; dark?: HTMLImageElement }>({})
   const mediaRef = useRef<LoadedMedia | null>(null)
   const [mediaVersion, setMediaVersion] = useState(0)
+  const musicRef = useRef<MusicPlayer | null>(null)
+  const [muted, setMuted] = useState(() => localStorage.getItem('ttw.muted') === '1')
 
   const tl: Timeline | null = useMemo(
     () => (size.w ? buildTimeline(trip, { w: size.w, h: size.h }) : null),
@@ -58,6 +62,41 @@ export function Player({ trip }: { trip: Trip }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [size.w, size.h, JSON.stringify([trip.title, trip.stops, trip.legs, trip.style.speed])],
   )
+
+  // Música de fundo da prévia (gerada no aparelho, acompanha o tempo da animação).
+  const musicId = musicOf(trip.style)
+  const tlDuration = tl?.duration ?? 0
+  useEffect(() => {
+    const mp = (musicRef.current ??= new MusicPlayer())
+    mp.stop()
+    mp.buffer = null
+    if (!tlDuration || musicId === 'none') return
+    let alive = true
+    renderMusic(musicId, tlDuration, 44100)
+      .then((b) => {
+        if (alive) mp.buffer = b
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [musicId, tlDuration])
+  useEffect(() => {
+    if (musicRef.current) musicRef.current.muted = muted
+    localStorage.setItem('ttw.muted', muted ? '1' : '0')
+  }, [muted])
+  useEffect(() => {
+    // O navegador só libera o som depois de um toque.
+    const unlock = () => musicRef.current?.unlock()
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+      musicRef.current?.close()
+      musicRef.current = null
+    }
+  }, [])
   const tlRef = useRef(tl)
   tlRef.current = tl
 
@@ -126,6 +165,7 @@ export function Player({ trip }: { trip: Trip }) {
         if (timeRef.current > tl.duration + 1.2) timeRef.current = 0
       }
       const st = frameAt(tl, timeRef.current)
+      musicRef.current?.sync(playingRef.current && document.visibilityState === 'visible', timeRef.current)
       applyCamera(map, st.camera)
       const media = mediaRef.current?.sources ?? new Map()
       // Vídeo da parada em destaque toca junto com a animação.
@@ -150,6 +190,7 @@ export function Player({ trip }: { trip: Trip }) {
         routeColor: trip.style.routeColor,
         dark: styleDef.dark,
         locale,
+        aiBy: trip.style.hideAiCredit ? undefined : trip.aiBy,
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, size.w, size.h)
@@ -161,7 +202,7 @@ export function Player({ trip }: { trip: Trip }) {
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [size.w, size.h, sprites, watermarks, trip.style.routeColor, styleDef.dark, locale, mediaVersion])
+  }, [size.w, size.h, sprites, watermarks, trip.style.routeColor, styleDef.dark, locale, mediaVersion, trip.aiBy, trip.style.hideAiCredit])
 
   const duration = tl?.duration ?? 0
   // Atalhos: espaço toca/pausa, setas pulam 2 s, R recomeça.
@@ -224,6 +265,11 @@ export function Player({ trip }: { trip: Trip }) {
           }}
         />
         <span className="small muted">{t('preview.duration', { s: Math.round(duration) })}</span>
+        {musicId !== 'none' && (
+          <button className="btn btn-icon btn-ghost" onClick={() => setMuted((m) => !m)} aria-label={muted ? t('preview.unmute') : t('preview.mute')} data-tip={muted ? t('preview.unmute') : t('preview.mute')}>
+            <Icon name={muted ? 'volumeOff' : 'volume'} />
+          </button>
+        )}
       </div>
     </>
   )

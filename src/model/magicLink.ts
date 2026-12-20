@@ -1,3 +1,4 @@
+import { cleanAiName } from './sanitize'
 import { TRANSPORTS, type LngLat, type Transport } from './types'
 
 /**
@@ -24,6 +25,8 @@ export interface LinkStop {
 export interface LinkTrip {
   title: string
   stops: LinkStop[]
+  /** IA que montou o link (?ia=Muse). */
+  ai?: string
 }
 
 export const MAX_LINK_STOPS = 60
@@ -69,7 +72,8 @@ export function parseMagicLink(query: string): LinkTrip | null {
     if (out.name) stops.push(out)
   }
   if (!stops.length) return null
-  return { title, stops }
+  const ai = cleanAiName(params.get('ia') ?? params.get('ai'))
+  return { title, stops, ...(ai ? { ai } : {}) }
 }
 
 /** Monta o link de volta (para o botão de copiar um exemplo). */

@@ -25,6 +25,7 @@ Codifique espaços e acentos (URL encoding). Até 60 paradas.
 - Se a pessoa saiu de casa e voltou, repita a cidade de casa no fim.
 - Prefira coordenadas reais de cada lugar. Na dúvida sobre qual lugar é (nomes iguais em países diferentes), pergunte à pessoa ou use o do país que ela mencionou.
 - Montanhas, picos e vulcões levam `^` com a altitude.
+- No fim do link, acrescente `&ia=SEU_NOME` (ex.: `&ia=ChatGPT`, `&ia=Muse`, `&ia=Grok`, `&ia=Gemini`): o vídeo mostra "Roteiro criado com ..." no final.
 - Entregue o link pronto para clicar e um resumo de uma linha das paradas.
 
 ### Exemplos só de formato (não copie estas paradas)
@@ -39,7 +40,7 @@ Trecho de avião e depois de barco:
 
 ## In English (short)
 
-Build `https://travel-tracker-world.vercel.app/#/criar?titulo=TITLE&p=STOP&p=STOP...` with one `p` per stop in travel order. Inside a stop: `Name@lat,lng`, then `^` or `^altitude` for mountains, `~transport` used to arrive (plane, car, van, bus, train, boat, bike, walk), `#YYYY-MM-DD`. URL-encode everything. Use only the places the person described; never copy the example stops.
+Build `https://travel-tracker-world.vercel.app/#/criar?titulo=TITLE&p=STOP&p=STOP...` with one `p` per stop in travel order. Inside a stop: `Name@lat,lng`, then `^` or `^altitude` for mountains, `~transport` used to arrive (plane, car, van, bus, train, boat, bike, walk), `#YYYY-MM-DD`. URL-encode everything. Add `&ia=YOUR_NAME` at the end so the video credits you. Use only the places the person described; never copy the example stops.
 
 ## O que o app faz
 

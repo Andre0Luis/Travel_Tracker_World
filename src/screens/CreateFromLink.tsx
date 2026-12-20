@@ -105,6 +105,7 @@ export default function CreateFromLink({ query }: { query: string }) {
       stops.push(st)
     })
     trip.stops = stops
+    if (parsed.ai) trip.aiBy = parsed.ai
     trip.legs = normalizeLegs(stops, legs)
     await saveTrip(trip)
     go({ name: 'editor', id: trip.id, sheet: 'preview' }, true)
@@ -129,6 +130,7 @@ export default function CreateFromLink({ query }: { query: string }) {
           <section className="card link-card">
             <h1 style={{ fontSize: 24 }}>{parsed.title || t('trip.untitled')}</h1>
             <p className="muted small">{t('link.body')}</p>
+            {parsed.ai && <p className="small ai-credit">✨ {t('link.aiBy', { ai: parsed.ai })}</p>}
             <ol className="link-stops">
               {parsed.stops.map((s, i) => (
                 <li key={i}>
@@ -193,6 +195,7 @@ export function aiPrompt(description: string, origin: string, lang: string): str
     `${site}/#/criar?titulo=TITLE&p=STOP&p=STOP...`,
     '- p = one stop, in travel order (max 60). Inside each stop, in this order: Name, then @lat,lng (decimal, recommended), ^ for mountain or ^1877 with altitude in meters, ~transport used to ARRIVE at this stop (plane, car, van, bus, train, boat, bike, walk), #YYYY-MM-DD date.',
     '- URL-encode spaces and accents (^ = %5E, # = %23).',
+    '- Add &ia=YOUR_NAME at the end (e.g. &ia=ChatGPT, &ia=Muse, &ia=Grok) so the video credits you.',
     `- Format example only (do NOT copy these stops, use only the trip described above): ${site}/#/criar?titulo=Example&p=City%20A@-10.0,-50.0&p=Mountain%20B@-11.0,-51.0%5E2000~car%232026-01-31&p=City%20C@-12.0,-52.0~plane`,
   ].join('\n')
   const ask =

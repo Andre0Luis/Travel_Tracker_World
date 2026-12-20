@@ -5,10 +5,12 @@ import { drawOverlay, type OverlayEnv } from '../anim/overlay'
 import { loadBrandImage, loadSprites } from '../anim/sprites'
 import { mediaKey, loadTripMedia, seekVideo } from '../anim/media'
 import { ensureFonts } from '../anim/fonts'
-import { applyCamera, createMap, projector, waitIdle } from '../map/stage'
+import { applyCamera, createMap, projector, renderNow, waitIdle } from '../map/stage'
 import { MAP_STYLES } from '../map/styles'
+import { renderMusic } from '../audio/music'
+import { musicOf } from '../model/types'
 
-export type Resolution = '1080p' | '2k'
+export type Resolution = '720p' | '1080p' | '2k'
 /** Sempre 30 fps (escolha do dono do app: arquivo menor e export mais rápido). */
 export type Fps = 30
 
@@ -30,7 +32,7 @@ export interface ExportResult {
 const LOGICAL = { '9:16': { w: 432, h: 768 }, '1:1': { w: 540, h: 540 } } as const
 
 export function outputSize(trip: Trip, res: Resolution) {
-  const short = res === '2k' ? 1440 : 1080
+  const short = res === '2k' ? 1440 : res === '720p' ? 720 : 1080
   return trip.style.aspect === '1:1' ? { W: short, H: short } : { W: short, H: Math.round((short * 16) / 9) }
 }
 
@@ -104,7 +106,7 @@ export async function exportVideo(trip: Trip, o: ExportOptions): Promise<ExportR
     const slide = st.focus?.slide
     const focusSrc = slide ? media.sources.get(mediaKey(st.focus!.index, slide.item)) : undefined
     const jobs: Promise<void>[] = []
-    if (waitTiles) jobs.push(waitIdle(map, 6000))
+    if (waitTiles) jobs.push(renderNow(map, 6000).catch(() => waitIdle(map, 6000)))
     if (focusSrc?.el instanceof HTMLVideoElement) jobs.push(seekVideo(focusSrc.el, slide!.local))
     await Promise.all(jobs)
     ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -122,6 +124,7 @@ export async function exportVideo(trip: Trip, o: ExportOptions): Promise<ExportR
       routeColor: trip.style.routeColor,
       dark: styleDef.dark,
       locale: o.locale,
+      aiBy: trip.style.hideAiCredit ? undefined : trip.aiBy,
     }
     drawOverlay(ctx, tl, st, env)
     drawAttribution(ctx, logical.w, logical.h, styleDef.dark)
@@ -130,7 +133,8 @@ export async function exportVideo(trip: Trip, o: ExportOptions): Promise<ExportR
   try {
     await new Promise<void>((resolve, reject) => {
       if (map.loaded()) return resolve()
-      const timer = setTimeout(() => reject(new Error('map timeout')), 20000)
+      // Se algum serviço de mapa não responder, segue com o que já carregou em vez de falhar.
+      const timer = setTimeout(() => (map.isStyleLoaded() ? resolve() : reject(new Error('map timeout'))), 20000)
       map.once('load', () => {
         clearTimeout(timer)
         resolve()
@@ -153,7 +157,25 @@ export async function exportVideo(trip: Trip, o: ExportOptions): Promise<ExportR
         latencyMode: 'quality',
       } as ConstructorParameters<typeof mb.CanvasSource>[1])
       output.addVideoTrack(source, { frameRate: fps })
+      // Música de fundo: AAC (ou Opus) na mesma faixa de tempo do vídeo.
+      const music = await renderMusic(musicOf(trip.style), frames / fps, 48000).catch(() => null)
+      let audio: InstanceType<typeof mb.AudioBufferSource> | null = null
+      if (music) {
+        const codec = (await mb.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48000 }))
+          ? 'aac'
+          : (await mb.canEncodeAudio('opus', { numberOfChannels: 2, sampleRate: 48000 }))
+            ? 'opus'
+            : null
+        if (codec) {
+          audio = new mb.AudioBufferSource({ codec, quality: mb.QUALITY_HIGH })
+          output.addAudioTrack(audio)
+        }
+      }
       await output.start()
+      if (audio && music) {
+        await audio.add(music)
+        audio.close()
+      }
       for (let i = 0; i < frames; i++) {
         if (o.signal?.aborted) {
           await output.cancel()

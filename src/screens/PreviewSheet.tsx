@@ -5,7 +5,7 @@ import { MAP_STYLE_IDS } from '../map/styles'
 import { Player } from '../components/Player'
 import { Icon } from '../components/Icons'
 
-type Tab = 'map' | 'color' | 'speed' | 'format'
+type Tab = 'map' | 'color' | 'speed' | 'music' | 'format'
 
 export default function PreviewSheet({
   trip,
@@ -47,7 +47,7 @@ export default function PreviewSheet({
       </div>
       <div className="controls">
         <div className="tabs" role="tablist">
-          {(['map', 'color', 'speed', 'format'] as Tab[]).map((k) => (
+          {(['map', 'color', 'speed', 'music', 'format'] as Tab[]).map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(tab === k ? null : k)} data-tip={t(`tip.tab.${k}`)}>
               {t(`preview.tab.${k}`)}
             </button>
@@ -76,6 +76,21 @@ export default function PreviewSheet({
                 ))}
               </div>
             </div>
+          </div>
+        )}
+        {tab === 'music' && (
+          <div className="chip-row">
+            {(['happy', 'chill', 'none'] as const).map((m) => (
+              <button
+                key={m}
+                className="chip"
+                aria-pressed={(style.music ?? 'happy') === m}
+                onClick={() => set({ music: m === 'happy' ? undefined : m })}
+                data-tip={t(m === 'happy' ? 'tip.music.happy' : m === 'chill' ? 'tip.music.chill' : 'tip.music.none')}
+              >
+                {m !== 'none' && <Icon name="music" />} {t(m === 'happy' ? 'preview.music.happy' : m === 'chill' ? 'preview.music.chill' : 'preview.music.none')}
+              </button>
+            ))}
           </div>
         )}
         {tab === 'color' && (
@@ -135,6 +150,11 @@ export default function PreviewSheet({
                 {t(k === 'story' ? 'preview.format.story' : 'preview.format.square')}
               </button>
             ))}
+            {trip.aiBy && (
+              <button className="chip" aria-pressed={!style.hideAiCredit} onClick={() => set({ hideAiCredit: !style.hideAiCredit || undefined })} data-tip={t('tip.aiCredit')}>
+                ✨ {t('link.aiBy', { ai: trip.aiBy })}
+              </button>
+            )}
           </div>
         )}
       </div>
