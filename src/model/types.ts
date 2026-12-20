@@ -124,7 +124,7 @@ export interface Trip {
 export const ROUTE_COLORS = ['#F25C2A', '#0E7C86', '#FFC145', '#14213D', '#E23D6E', '#FFFFFF']
 
 export const DEFAULT_STYLE: TripStyle = {
-  map: 'light',
+  map: 'colorful',
   routeColor: '#F25C2A',
   speed: 1,
   aspect: '9:16',

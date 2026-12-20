@@ -27,10 +27,10 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
+@media not all /* tema escuro desligado: o app usa sempre o tema claro */ {
   :root {
     --bg: #0d1630;
     --surface: #16224a;
@@ -53,6 +53,10 @@ body,
   margin: 0;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
 body {
   background: var(--bg);
   color: var(--text);
@@ -168,7 +172,7 @@ a {
   border-color: var(--ink);
   color: #fff;
 }
-@media (prefers-color-scheme: dark) {
+@media not all /* tema escuro desligado: o app usa sempre o tema claro */ {
   .chip[aria-pressed='true'] {
     background: var(--route);
     border-color: var(--route);
@@ -217,7 +221,7 @@ a {
   width: 100%;
   max-width: 960px;
   margin: 0 auto;
-  padding: 20px 16px calc(32px + var(--safe-bottom));
+  padding: 20px 16px calc(72px + var(--safe-bottom));
 }
 
 .muted {
@@ -340,7 +344,7 @@ select.lang {
 }
 .editor .panel {
   overflow-y: auto;
-  padding: 14px 16px calc(96px + var(--safe-bottom));
+  padding: 14px 16px calc(130px + var(--safe-bottom));
   min-height: 0;
 }
 @media (min-width: 900px) {
@@ -590,7 +594,7 @@ select.lang {
 .fab {
   position: fixed;
   left: 50%;
-  bottom: calc(18px + var(--safe-bottom));
+  bottom: calc(28px + var(--safe-bottom));
   transform: translateX(-50%);
   z-index: 8;
   box-shadow: 0 10px 30px rgba(242, 92, 42, 0.4);
@@ -2167,5 +2171,195 @@ button.link {
   .signin-cta .btn-primary {
     width: 100%;
     justify-content: center;
+  }
+}
+
+.ai-experimental {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 193, 69, 0.18);
+  border: 1px solid rgba(255, 193, 69, 0.6);
+  font-size: 13.5px;
+}
+.badge-exp {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+/* Cadastro de montanhas */
+.summit-form {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  margin-bottom: 18px;
+}
+.summit-form h3 {
+  margin: 0;
+}
+.summit-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.summit-fields label {
+  display: grid;
+  gap: 4px;
+}
+.summit-fields input {
+  width: 100%;
+  font: inherit;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.summit-form .btn-primary {
+  justify-self: center;
+}
+.error-text {
+  color: #b42318;
+  margin: 0;
+}
+.signin-cta.gate {
+  margin-top: 8px;
+}
+@media (max-width: 520px) {
+  .summit-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Botões que não ocupam a largura toda ficam centralizados no celular. */
+@media (max-width: 760px) {
+  .ai-actions,
+  .actions,
+  .row-gap {
+    justify-content: center;
+  }
+  .card > .btn,
+  form > .btn,
+  section:not(.signin-cta) > .btn,
+  .container > .btn,
+  .container > p > .btn {
+    display: flex;
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    justify-content: center;
+  }
+  .sheet {
+    padding-bottom: var(--safe-bottom);
+  }
+}
+
+/* Topo da tela inicial cabe em qualquer celular */
+.topbar {
+  min-width: 0;
+}
+.topbar .logo {
+  min-width: 0;
+  max-width: 46vw;
+  object-fit: contain;
+  object-position: left center;
+}
+.donate-btn .icon {
+  color: var(--route);
+}
+@media (max-width: 900px) {
+  .hide-md {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .topbar {
+    gap: 6px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .topbar .btn-small {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .lang {
+    max-width: 92px;
+  }
+}
+@media (max-width: 420px) {
+  .hide-xs {
+    display: none;
+  }
+}
+/* Apoiar */
+.donate-card {
+  display: grid;
+  gap: 14px;
+  justify-items: center;
+  text-align: center;
+  padding: 26px 20px;
+  max-width: 560px;
+  margin: 0 auto 24px;
+}
+.donate-card h1 {
+  font-size: 24px;
+  margin: 0;
+}
+.donate-heart {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: rgba(242, 92, 42, 0.12);
+  color: var(--route);
+}
+.donate-heart .icon {
+  width: 28px;
+  height: 28px;
+}
+.pix-qr {
+  width: min(280px, 70vw);
+  height: auto;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 8px;
+}
+.pix-key {
+  display: grid;
+  gap: 4px;
+}
+.pix-key code {
+  font-size: 15px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  word-break: break-all;
+}
+.donate-card .ai-actions {
+  justify-content: center;
+}
+@media (max-width: 420px) {
+  .topbar .donate-btn {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .topbar .logo {
+    height: 28px;
+    max-width: 40vw;
+  }
+  .lang {
+    max-width: 80px;
   }
 }

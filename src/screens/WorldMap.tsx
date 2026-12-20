@@ -8,9 +8,30 @@ import type { Trip } from '../model/types'
 import { boundsOf, legPath, unwrap } from '../geo/geo'
 import { createMap } from '../map/stage'
 import { MAP_STYLES } from '../map/styles'
+import { LoginGate } from '../components/LoginGate'
 
 /** Meu mapa: todos os lugares de todas as viagens, num mapa que dá para mexer. */
 export default function WorldMap() {
+  const { t } = useI18n()
+  return (
+    <div className="screen worldmap">
+      <header className="topbar">
+        <a className="btn btn-ghost back-btn" href={href({ name: 'home' })} aria-label={t('editor.back')}>
+          <Icon name="back" />
+          <span className="back-label">{t('editor.back')}</span>
+        </a>
+        <h2 style={{ fontSize: 18 }}>{t('worldmap.title')}</h2>
+        <span className="spacer" />
+        <span className="small muted hide-sm">{t('worldmap.hint')}</span>
+      </header>
+      <LoginGate title={t('worldmap.gate.title')} text={t('worldmap.gate.text')}>
+        <WorldMapBody />
+      </LoginGate>
+    </div>
+  )
+}
+
+function WorldMapBody() {
   const { t } = useI18n()
   const ref = useRef<HTMLDivElement>(null)
   const [trips, setTrips] = useState<Trip[]>()
@@ -85,18 +106,5 @@ export default function WorldMap() {
     return () => map.remove()
   }, [trips])
 
-  return (
-    <div className="screen worldmap">
-      <header className="topbar">
-        <a className="btn btn-ghost back-btn" href={href({ name: 'home' })} aria-label={t('editor.back')}>
-          <Icon name="back" />
-          <span className="back-label">{t('editor.back')}</span>
-        </a>
-        <h2 style={{ fontSize: 18 }}>{t('worldmap.title')}</h2>
-        <span className="spacer" />
-        <span className="small muted hide-sm">{t('worldmap.hint')}</span>
-      </header>
-      {trips && !trips.length ? <p className="container muted">{t('worldmap.empty')}</p> : <div ref={ref} className="worldmap-map" />}
-    </div>
-  )
+  return trips && !trips.length ? <p className="container muted">{t('worldmap.empty')}</p> : <div ref={ref} className="worldmap-map" />
 }

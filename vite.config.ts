@@ -38,6 +38,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webp,woff2}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // O login do Google passa por /__/auth/ (repassado ao Firebase): o app offline não pode responder por ele.
+        navigateFallbackDenylist: [/\/__\//],
         runtimeCaching: [
           {
             // Estilos, fontes e tiles do OpenFreeMap: usa a rede, cai para o cache offline.
