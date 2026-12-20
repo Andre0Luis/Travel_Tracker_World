@@ -10,6 +10,9 @@ const env = import.meta.env
  * para o login por redirecionamento funcionar em navegadores que bloqueiam
  * cookies de outros sites (Safari, navegadores dentro de apps).
  */
+/** Endereço oficial do app (o mesmo do link do rodapé). Os links das IAs sempre apontam para cá. */
+export const SITE_URL = 'https://travel-tracker-world.vercel.app/'
+
 export const PROXIED_AUTH_HOSTS = ['travel-tracker-world.vercel.app']
 export function authDomainFor(host: string): string {
   return PROXIED_AUTH_HOSTS.includes(host) ? host : 'travel-tracker-world.firebaseapp.com'

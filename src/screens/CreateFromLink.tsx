@@ -8,6 +8,10 @@ import { emptyTrip, newId, normalizeLegs, type Leg, type Stop } from '../model/t
 import { searchPlaces } from '../geo/search'
 import { distanceKm } from '../geo/geo'
 import { saveTrip } from '../storage/db'
+import { SITE_URL } from '../cloud/config'
+import { SearchBox } from '../components/SearchBox'
+import type { Place } from '../geo/search'
+import { localSuggest, wikidataSuggest } from '../geo/suggest'
 
 /** Abre um "link mágico" (de um assistente ou de um amigo) e cria a viagem depois de confirmar. */
 export default function CreateFromLink({ query }: { query: string }) {
@@ -15,6 +19,27 @@ export default function CreateFromLink({ query }: { query: string }) {
   const parsed = useMemo(() => parseMagicLink(query), [query])
   const [found, setFound] = useState<(Stop | null)[]>([])
   const [busy, setBusy] = useState(true)
+  const [editing, setEditing] = useState<number | null>(null)
+
+  /** Troca o lugar de uma parada (quando a busca achou o lugar errado). */
+  const replace = (i: number, p: Place) => {
+    const s = parsed!.stops[i]
+    const mountain = s.mountain || p.kind === 'mountain'
+    setFound((f) => {
+      const n = [...f]
+      n[i] = {
+        id: n[i]?.id ?? newId(),
+        name: s.name,
+        coord: p.coord,
+        detail: p.detail ?? p.name,
+        date: s.date,
+        ...(mountain ? { kind: 'mountain' as const } : {}),
+        ...(s.altitude ? { altitude: s.altitude } : {}),
+      }
+      return n
+    })
+    setEditing(null)
+  }
 
   useEffect(() => {
     if (!parsed) return
@@ -27,14 +52,27 @@ export default function CreateFromLink({ query }: { query: string }) {
         let mountain = s.mountain
         if (!coord) {
           // Procura o nome (uma busca por vez, para não sobrecarregar o serviço).
-          const r = await searchPlaces(s.name, locale).catch(() => [])
-          coord = r[0]?.coord
-          detail = r[0]?.detail
-          mountain ||= r[0]?.kind === 'mountain'
+          let r = await searchPlaces(s.name, locale).catch(() => [] as Place[])
+          // Serviço de busca fora do ar: tenta as cidades do próprio app e o Wikidata.
+          if (!r.length) r = await localSuggest(s.name, locale).catch(() => [] as Place[])
+          if (!r.length) r = await wikidataSuggest(s.name, locale).catch(() => [] as Place[])
+          const prev = [...out].reverse().find(Boolean)?.coord
+          const best = pickNear(r, prev)
+          coord = best?.coord
+          detail = best?.detail
+          mountain ||= best?.kind === 'mountain'
         }
         out.push(
           coord
-            ? { id: newId(), name: s.name, coord, detail, date: s.date, ...(mountain ? { kind: 'mountain' as const } : {}), ...(s.altitude ? { altitude: s.altitude } : {}) }
+            ? {
+                id: newId(),
+                name: s.name,
+                coord,
+                detail,
+                date: s.date,
+                ...(mountain ? { kind: 'mountain' as const } : {}),
+                ...(s.altitude ? { altitude: s.altitude } : {}),
+              }
             : null,
         )
         if (alive) setFound([...out])
@@ -94,9 +132,29 @@ export default function CreateFromLink({ query }: { query: string }) {
                     {s.mountain && <span className="meta-pill text"> ▲ {s.altitude ? `${s.altitude} m` : ''}</span>}
                     <br />
                     <span className="small muted">
-                      {found[i] ? found[i]!.detail ?? `${found[i]!.coord[1].toFixed(3)}, ${found[i]!.coord[0].toFixed(3)}` : i < found.length ? t('link.notFound') : t('link.searching')}
+                      {found[i]
+                        ? (found[i]!.detail ?? `${found[i]!.coord[1].toFixed(3)}, ${found[i]!.coord[0].toFixed(3)}`)
+                        : i < found.length
+                          ? t('link.notFound')
+                          : t('link.searching')}
                     </span>
+                    {editing === i && (
+                      <div className="link-edit">
+                        <SearchBox onPick={(p) => replace(i, p)} placeholder={t('link.edit.placeholder', { name: s.name })} mountainsFirst={!!s.mountain} />
+                      </div>
+                    )}
                   </span>
+                  {i < found.length && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-small link-edit-btn"
+                      onClick={() => setEditing(editing === i ? null : i)}
+                      aria-expanded={editing === i}
+                      data-tip={t('link.edit.tip')}
+                    >
+                      {editing === i ? t('link.edit.cancel') : t('link.edit')}
+                    </button>
+                  )}
                 </li>
               ))}
             </ol>
@@ -109,6 +167,14 @@ export default function CreateFromLink({ query }: { query: string }) {
       </main>
     </div>
   )
+}
+
+/** Entre os resultados, prefere um perto da parada anterior quando o primeiro está do outro lado do mundo. */
+export function pickNear(r: Place[], prev?: [number, number]): Place | undefined {
+  if (!r.length || !prev) return r[0]
+  if (distanceKm(prev, r[0].coord) < 3000) return r[0]
+  const near = r.slice(1, 8).find((p) => distanceKm(prev, p.coord) < 3000)
+  return near ?? r[0]
 }
 
 /**
@@ -145,7 +211,7 @@ function AiHelper() {
   const { t, lang } = useI18n()
   const [text, setText] = useState('')
   const [copied, setCopied] = useState(false)
-  const prompt = aiPrompt(text || t('ai.placeholder'), window.location.origin + window.location.pathname.replace(/index\.html$/, ''), lang)
+  const prompt = aiPrompt(text || t('ai.placeholder'), SITE_URL, lang)
 
   const copy = async () => {
     try {

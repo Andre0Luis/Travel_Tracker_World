@@ -1,3 +1,4 @@
+import { ShareApp } from '../components/ShareApp'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANGS, useI18n, type Key, type Lang } from '../i18n'
 import { emptyTrip, newId, type Trip } from '../model/types'
@@ -360,12 +361,15 @@ export default function Home() {
   return (
     <div className="screen">
       <header className="topbar">
-        <Logo />
+        <a className="logo-link" href={href({ name: 'home' })} aria-label="Travel Tracker World" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+          <Logo />
+        </a>
         <span className="spacer" />
         <a className="btn btn-small btn-ghost donate-btn" href={href({ name: 'donate' })} aria-label={t('footer.donate')} data-tip={t('donate.tip')}>
           <Icon name="heart" />
           <span className="hide-md">{t('footer.donate')}</span>
         </a>
+        <ShareApp compact />
         <a className="btn btn-small btn-ghost" href={href({ name: 'help' })} aria-label={t('footer.help')} data-tip={t('footer.help')}>
           <Icon name="info" />
           <span className="hide-sm">{t('home.help')}</span>

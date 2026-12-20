@@ -2363,3 +2363,79 @@ button.link {
     max-width: 80px;
   }
 }
+
+/* Trocar o lugar de uma parada no link mágico */
+.link-stops li {
+  align-items: flex-start;
+}
+.link-stops li > span {
+  flex: 1;
+  min-width: 0;
+}
+.link-edit-btn {
+  flex: none;
+}
+.link-edit {
+  margin-top: 8px;
+}
+
+.logo-link {
+  display: inline-flex;
+  min-width: 0;
+}
+
+/* Compartilhar o app */
+.share-app {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+}
+.site-footer .share-app {
+  margin-bottom: 12px;
+}
+.share-pop {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(300px, calc(100vw - 24px));
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  text-align: left;
+}
+.site-footer .share-pop {
+  top: auto;
+  bottom: calc(100% + 8px);
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.share-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.share-grid .btn {
+  justify-content: center;
+}
+.share-whatsapp {
+  background: #25d366;
+  color: #fff;
+}
+.share-facebook {
+  background: #1877f2;
+  color: #fff;
+}
+@media (max-width: 600px) {
+  .share-pop,
+  .site-footer .share-pop {
+    position: fixed;
+    top: auto;
+    bottom: 16px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+  }
+}
