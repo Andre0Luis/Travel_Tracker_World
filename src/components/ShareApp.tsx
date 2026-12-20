@@ -1,3 +1,4 @@
+import { track } from '../cloud/stats'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useI18n } from '../i18n'
@@ -5,14 +6,15 @@ import { Icon } from './Icons'
 import { SITE_URL } from '../cloud/config'
 
 /** Links de compartilhar de cada rede (só abrem a página da própria rede, nada é enviado sozinho). */
-export function shareTargets(text: string, url: string) {
-  const u = encodeURIComponent(url)
-  const tu = encodeURIComponent(`${text} ${url}`)
+export function shareTargets(text: string, base: string) {
+  const at = (src: string) => `${base}?src=${src}`
+  const u = (src: string) => encodeURIComponent(at(src))
+  const tu = (src: string) => encodeURIComponent(`${text} ${at(src)}`)
   return [
-    { id: 'whatsapp', label: 'WhatsApp', href: `https://wa.me/?text=${tu}` },
-    { id: 'facebook', label: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
-    { id: 'x', label: 'X', href: `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${u}` },
-    { id: 'telegram', label: 'Telegram', href: `https://t.me/share/url?url=${u}&text=${encodeURIComponent(text)}` },
+    { id: 'whatsapp', label: 'WhatsApp', href: `https://wa.me/?text=${tu('whatsapp')}` },
+    { id: 'facebook', label: 'Facebook', href: `https://www.facebook.com/sharer/sharer.php?u=${u('facebook')}` },
+    { id: 'x', label: 'X', href: `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${u('x')}` },
+    { id: 'telegram', label: 'Telegram', href: `https://t.me/share/url?url=${u('telegram')}&text=${encodeURIComponent(text)}` },
   ]
 }
 
@@ -37,7 +39,8 @@ export function ShareApp({ compact }: { compact?: boolean }) {
 
   const native = async () => {
     try {
-      await navigator.share({ title: 'Travel Tracker World', text, url: SITE_URL })
+      await navigator.share({ title: 'Travel Tracker World', text, url: `${SITE_URL}?src=share` })
+      track('share_native')
       setOpen(false)
     } catch {
       /* a pessoa fechou o menu */
@@ -45,11 +48,12 @@ export function ShareApp({ compact }: { compact?: boolean }) {
   }
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(SITE_URL)
+      await navigator.clipboard.writeText(`${SITE_URL}?src=link`)
+      track('share_copy')
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      window.prompt(t('share.copy'), SITE_URL)
+      window.prompt(t('share.copy'), `${SITE_URL}?src=link`)
     }
   }
 
@@ -84,7 +88,7 @@ export function ShareApp({ compact }: { compact?: boolean }) {
               )}
               <div className="share-grid">
                 {shareTargets(text, SITE_URL).map((s) => (
-                  <a key={s.id} className={`btn btn-small share-${s.id}`} href={s.href} target="_blank" rel="noopener noreferrer">
+                  <a key={s.id} className={`btn btn-small share-${s.id}`} href={s.href} target="_blank" rel="noopener noreferrer" onClick={() => track(`share_${s.id}`)}>
                     {s.label}
                   </a>
                 ))}

@@ -1,3 +1,4 @@
+import { track } from '../cloud/stats'
 import { useEffect, useMemo, useState } from 'react'
 import { useI18n } from '../i18n'
 import { go, href } from '../router'
@@ -40,6 +41,10 @@ export default function CreateFromLink({ query }: { query: string }) {
     })
     setEditing(null)
   }
+
+  useEffect(() => {
+    if (parsed) track('link_open')
+  }, [parsed])
 
   useEffect(() => {
     if (!parsed) return
@@ -87,6 +92,7 @@ export default function CreateFromLink({ query }: { query: string }) {
   const create = async () => {
     if (!parsed) return
     const trip = emptyTrip(parsed.title || t('trip.untitled'))
+    track('link_create')
     const stops: Stop[] = []
     const legs: Leg[] = []
     parsed.stops.forEach((s, i) => {
@@ -217,11 +223,13 @@ function AiHelper() {
   const [text, setText] = useState('')
   const [copied, setCopied] = useState(false)
   const ready = text.trim().length >= 3
+  useEffect(() => track('ai_open'), [])
   const prompt = aiPrompt(text, SITE_URL, lang)
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(prompt)
+      track('ai_copy')
       setCopied(true)
       setTimeout(() => setCopied(false), 2500)
     } catch {
@@ -257,6 +265,7 @@ function AiHelper() {
             className={ready ? 'btn' : 'btn is-disabled'}
             href={ready ? a.url(prompt) : undefined}
             aria-disabled={!ready}
+            onClick={() => track(`ai_${a.name}`)}
             target="_blank"
             rel="noopener noreferrer"
           >

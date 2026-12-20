@@ -1,3 +1,4 @@
+import { trackExport } from '../cloud/stats'
 import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import type { Trip } from '../model/types'
@@ -52,6 +53,7 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
       })
       const file = new File([result.blob], fileName(trip, result.ext), { type: result.blob.type })
       setState({ k: 'done', result, url: URL.createObjectURL(result.blob), file })
+      trackExport(trip)
     } catch (e) {
       if ((e as Error).name === 'AbortError') setState({ k: 'idle' })
       else setState({ k: 'error', msg: (e as Error).message || String(e) })

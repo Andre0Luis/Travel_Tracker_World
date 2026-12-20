@@ -1,3 +1,4 @@
+import { trackVisit } from './cloud/stats'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useI18n } from './i18n'
 import { useRoute } from './router'
@@ -33,6 +34,7 @@ export default function App() {
   const route = useRoute()
   const { t } = useI18n()
   const online = useOnline()
+  useEffect(() => trackVisit(), [])
   useEffect(() => {
     if (route.name !== 'editor') window.scrollTo(0, 0)
   }, [route.name])

@@ -1,3 +1,4 @@
+import { track } from '../cloud/stats'
 import { ShareApp } from '../components/ShareApp'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANGS, useI18n, type Key, type Lang } from '../i18n'
@@ -206,6 +207,7 @@ export default function Home() {
 
   const create = async () => {
     const trip = emptyTrip(t('trip.untitled'))
+    track('trip_new')
     await saveTrip(trip)
     go({ name: 'editor', id: trip.id })
   }
