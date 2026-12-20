@@ -5,7 +5,7 @@ import { drawOverlay, type OverlayEnv } from '../anim/overlay'
 import { loadBrandImage, loadSprites } from '../anim/sprites'
 import { mediaKey, loadTripMedia, seekVideo } from '../anim/media'
 import { ensureFonts } from '../anim/fonts'
-import { applyCamera, createMap, projector, renderNow, waitIdle } from '../map/stage'
+import { applyCamera, createMap, projector, renderNow, waitIdle, waitMapReady } from '../map/stage'
 import { MAP_STYLES } from '../map/styles'
 import { renderMusic } from '../audio/music'
 import { musicOf } from '../model/types'
@@ -131,15 +131,8 @@ export async function exportVideo(trip: Trip, o: ExportOptions): Promise<ExportR
   }
 
   try {
-    await new Promise<void>((resolve, reject) => {
-      if (map.loaded()) return resolve()
-      // Se algum serviço de mapa não responder, segue com o que já carregou em vez de falhar.
-      const timer = setTimeout(() => (map.isStyleLoaded() ? resolve() : reject(new Error('map timeout'))), 20000)
-      map.once('load', () => {
-        clearTimeout(timer)
-        resolve()
-      })
-    })
+    // Se algum serviço de mapa não responder, segue com o que já carregou em vez de falhar.
+    await waitMapReady(map)
     const frames = Math.ceil(tl.duration * fps)
     if (!realtime) return await encodeWebCodecs()
     return await recordRealtime()
