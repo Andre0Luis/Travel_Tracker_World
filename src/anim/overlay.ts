@@ -483,6 +483,75 @@ function drawWatermark(ctx: CanvasRenderingContext2D, env: OverlayEnv, unit: num
   ctx.restore()
 }
 
+const SUMMARY_LABELS: Record<string, { km: string; places: string; peaks: string; countries: string; highest: string }> = {
+  pt: { km: 'km', places: 'lugares', peaks: 'montanhas', countries: 'países', highest: 'Ponto mais alto' },
+  en: { km: 'km', places: 'places', peaks: 'mountains', countries: 'countries', highest: 'Highest point' },
+  es: { km: 'km', places: 'lugares', peaks: 'montañas', countries: 'países', highest: 'Punto más alto' },
+}
+const labelsFor = (locale: string) => SUMMARY_LABELS[locale.slice(0, 2)] ?? SUMMARY_LABELS.en
+
+/** Odômetro: km percorridos, no canto, enquanto o veículo anda. */
+function drawOdometer(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, env: OverlayEnv, unit: number) {
+  if (!tl.legs.length || st.summaryAlpha >= 1) return
+  const a = st.vehicle ? 1 : st.km > 0 ? 0.85 : 0
+  if (a <= 0) return
+  const text = `${Math.round(st.km).toLocaleString(env.locale)} km`
+  ctx.save()
+  ctx.globalAlpha = a * (1 - st.summaryAlpha)
+  ctx.font = `700 ${unit * 2.6}px Sora, sans-serif`
+  const tw = ctx.measureText(text).width
+  const x = unit * 3
+  const y = env.h - unit * 9.5
+  roundRect(ctx, x, y, tw + unit * 4, unit * 5, unit * 2.5)
+  ctx.fillStyle = 'rgba(20,33,61,0.82)'
+  ctx.fill()
+  ctx.fillStyle = SUN
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, x + unit * 2, y + unit * 2.6)
+  ctx.restore()
+}
+
+/** Resumo no fim: km, lugares, montanhas, países e o ponto mais alto. */
+function drawSummary(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, env: OverlayEnv, unit: number) {
+  const a = st.summaryAlpha
+  if (a <= 0) return
+  const L = labelsFor(env.locale)
+  const s = tl.summary
+  const items = [
+    [Math.round(s.km).toLocaleString(env.locale), L.km],
+    [String(s.places), L.places],
+    ...(s.peaks ? [[String(s.peaks), L.peaks]] : []),
+    ...(s.countries > 1 ? [[String(s.countries), L.countries]] : []),
+  ]
+  const cw = Math.min(env.w * 0.9, unit * 88)
+  const ch = unit * (s.highest ? 23 : 16)
+  const cx = (env.w - cw) / 2
+  const cy = env.h - ch - unit * 12 + (1 - a) * unit * 6
+  ctx.save()
+  ctx.globalAlpha = a
+  roundRect(ctx, cx, cy, cw, ch, unit * 4)
+  ctx.fillStyle = 'rgba(20,33,61,0.9)'
+  ctx.fill()
+  const col = cw / items.length
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  items.forEach(([v, l], i) => {
+    const x = cx + col * i + col / 2
+    ctx.fillStyle = '#FFFFFF'
+    ctx.font = `800 ${unit * 4.6}px Sora, sans-serif`
+    ctx.fillText(v, x, cy + unit * 6, col * 0.92)
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'
+    ctx.font = `600 ${unit * 2.2}px Inter, sans-serif`
+    ctx.fillText(l, x, cy + unit * 10.6, col * 0.92)
+  })
+  if (s.highest) {
+    ctx.fillStyle = SUN
+    ctx.font = `700 ${unit * 2.5}px Sora, sans-serif`
+    ctx.fillText(`▲ ${L.highest}: ${s.highest.name} · ${Math.round(s.highest.altitude).toLocaleString(env.locale)} m`, env.w / 2, cy + unit * 17.5, cw * 0.92)
+  }
+  ctx.restore()
+}
+
 /** Desenha tudo que fica por cima do mapa. Usado pela prévia e pela exportação. */
 export function drawOverlay(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, env: OverlayEnv) {
   // Unidade relativa ao lado menor: o mesmo desenho em qualquer resolução.
@@ -492,5 +561,7 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, tl: Timeline, st: Fra
   drawVehicle(ctx, st, env, unit)
   drawFocus(ctx, tl, st, env, unit)
   drawTitle(ctx, tl, st, env, unit)
+  drawOdometer(ctx, tl, st, env, unit)
+  drawSummary(ctx, tl, st, env, unit)
   drawWatermark(ctx, env, unit)
 }

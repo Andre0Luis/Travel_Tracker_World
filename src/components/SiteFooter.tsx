@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n'
 import { href } from '../router'
+import { AdSlot } from './AdSlot'
 
 export const AUTHOR_SITE = 'https://andreluisteixeira.dev'
 
@@ -8,12 +9,15 @@ export function SiteFooter() {
   const { t } = useI18n()
   return (
     <footer className="site-footer">
+      <AdSlot />
       <p className="tagline">Every Second Counts</p>
       <p className="small muted">
         © {new Date().getFullYear()} André Luis Teixeira · Platform Engineer
       </p>
       <nav className="small">
         <a href={href({ name: 'about' })}>{t('footer.about')}</a>
+        <span aria-hidden="true">·</span>
+        <a href="llms.txt">{t('footer.assistants')}</a>
         <span aria-hidden="true">·</span>
         <a href={AUTHOR_SITE} target="_blank" rel="noopener noreferrer">
           andreluisteixeira.dev

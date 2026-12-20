@@ -125,3 +125,101 @@ export function tripSnapshot(trip: Trip): Promise<string | undefined> {
   queue = job.catch(() => {})
   return job
 }
+
+/** Pôster 1080×1350 (formato de post): mapa com o roteiro em cima, resumo embaixo. */
+export async function tripPoster(trip: Trip, locale: string): Promise<Blob | undefined> {
+  const PW = 1080
+  const PH = 1350
+  const MH = 1000
+  const el = document.createElement('div')
+  el.setAttribute('aria-hidden', 'true')
+  el.style.cssText = `position:fixed;left:-${PW * 2}px;top:0;width:${PW}px;height:${MH}px;pointer-events:none;`
+  document.body.appendChild(el)
+  const def = MAP_STYLES[trip.style.map] ?? MAP_STYLES.light
+  const m = createMap({ container: el, styleUrl: def.url, camera: { center: [0, 0], zoom: 1 }, preserveDrawingBuffer: true, pixelRatio: 1, attribution: false, relief: true })
+  try {
+    await new Promise<void>((r) => (m.loaded() ? r() : m.once('load', () => r())))
+    const coords = unwrap(trip.stops.map((s) => s.coord))
+    const paths = coords.slice(1).map((c, i) => legPath(coords[i], c, trip.legs[i]?.transport ?? 'plane', trip.legs[i]))
+    const b = boundsOf(paths.length ? paths.flat() : coords)
+    m.fitBounds(
+      [
+        [b.minLng - 0.01, b.minLat - 0.01],
+        [b.maxLng + 0.01, b.maxLat + 0.01],
+      ],
+      { padding: 80, maxZoom: 11, animate: false },
+    )
+    await waitIdle(m, 8000)
+    const canvas = document.createElement('canvas')
+    canvas.width = PW
+    canvas.height = PH
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#14213D'
+    ctx.fillRect(0, 0, PW, PH)
+    ctx.drawImage(m.getCanvas(), 0, 0, PW, MH)
+    const P = projector(m)
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    for (const path of paths) {
+      ctx.beginPath()
+      path.forEach((c, i) => {
+        const p = P(c)
+        if (i) ctx.lineTo(p.x, p.y)
+        else ctx.moveTo(p.x, p.y)
+      })
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)'
+      ctx.lineWidth = 11
+      ctx.stroke()
+      ctx.strokeStyle = trip.style.routeColor
+      ctx.lineWidth = 6
+      ctx.stroke()
+    }
+    trip.stops.forEach((s, i) => {
+      const p = P(coords[i])
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, s.kind === 'mountain' ? 13 : 10, 0, Math.PI * 2)
+      ctx.fillStyle = s.kind === 'mountain' ? '#C2410C' : '#0E7C86'
+      ctx.fill()
+      ctx.lineWidth = 4
+      ctx.strokeStyle = '#FFFFFF'
+      ctx.stroke()
+    })
+    // Faixa de baixo.
+    const { summarize } = await import('../anim/timeline')
+    const sm = summarize(trip)
+    const dates = trip.stops.map((s) => s.date).filter(Boolean).sort() as string[]
+    const fmt = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(locale, { month: 'short', year: 'numeric' })
+    ctx.fillStyle = '#FFFFFF'
+    ctx.font = '800 58px Sora, sans-serif'
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText(trip.title.slice(0, 40), 60, MH + 95, PW - 120)
+    ctx.fillStyle = 'rgba(255,255,255,0.7)'
+    ctx.font = '500 30px Inter, sans-serif'
+    if (dates.length) ctx.fillText(dates[0] === dates[dates.length - 1] ? fmt(dates[0]) : `${fmt(dates[0])} – ${fmt(dates[dates.length - 1])}`, 60, MH + 145)
+    const L = locale.startsWith('pt') ? ['km', 'lugares', 'montanhas', 'países'] : locale.startsWith('es') ? ['km', 'lugares', 'montañas', 'países'] : ['km', 'places', 'mountains', 'countries']
+    const items: [string, string][] = [
+      [Math.round(sm.km).toLocaleString(locale), L[0]],
+      [String(sm.places), L[1]],
+      [String(sm.peaks), L[2]],
+      [String(Math.max(1, sm.countries)), L[3]],
+    ]
+    const col = (PW - 120) / items.length
+    items.forEach(([v, l], i) => {
+      const x = 60 + col * i
+      ctx.fillStyle = '#FFC145'
+      ctx.font = '800 54px Sora, sans-serif'
+      ctx.fillText(v, x, MH + 240, col - 10)
+      ctx.fillStyle = 'rgba(255,255,255,0.75)'
+      ctx.font = '600 26px Inter, sans-serif'
+      ctx.fillText(l, x, MH + 278, col - 10)
+    })
+    ctx.fillStyle = '#F25C2A'
+    ctx.font = '800 22px Sora, sans-serif'
+    ctx.textAlign = 'right'
+    ctx.fillText('TRAVEL TRACKER WORLD · EVERY SECOND COUNTS', PW - 60, PH - 28)
+    return await new Promise((r) => canvas.toBlob((bl) => r(bl ?? undefined), 'image/png'))
+  } finally {
+    m.remove()
+    el.remove()
+  }
+}

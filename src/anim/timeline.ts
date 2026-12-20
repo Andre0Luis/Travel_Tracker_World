@@ -35,6 +35,39 @@ export interface TimelineLeg {
   start: number
   end: number
   km: number
+  /** Distância percorrida de verdade (estrada ou linha do trecho). */
+  pathKm: number
+}
+
+export interface TripSummary {
+  km: number
+  places: number
+  peaks: number
+  countries: number
+  highest?: { name: string; altitude: number }
+}
+
+/** País = último pedaço do "detalhe" da parada (ex.: "Paraná, Brasil"). */
+export function countryOf(detail: string | undefined): string | undefined {
+  const c = detail?.split(',').pop()?.trim()
+  return c || undefined
+}
+
+export function summarize(trip: Trip): TripSummary {
+  let km = 0
+  for (let i = 0; i < trip.stops.length - 1; i++) {
+    const l = trip.legs[i]
+    km += !l?.straight && l?.route?.km ? l.route.km : distanceKm(trip.stops[i].coord, trip.stops[i + 1].coord)
+  }
+  const peaks = trip.stops.filter((s) => s.kind === 'mountain')
+  const highest = peaks.filter((p) => p.altitude).sort((a, b) => (b.altitude ?? 0) - (a.altitude ?? 0))[0]
+  return {
+    km,
+    places: new Set(trip.stops.map((s) => s.name)).size,
+    peaks: new Set(peaks.map((s) => s.name)).size,
+    countries: new Set(trip.stops.map((s) => countryOf(s.detail)).filter(Boolean)).size,
+    highest: highest ? { name: highest.name, altitude: highest.altitude! } : undefined,
+  }
 }
 
 export interface Timeline {
@@ -46,6 +79,7 @@ export interface Timeline {
   duration: number
   /** Relevo ligado (câmera 3D nas montanhas). */
   relief: boolean
+  summary: TripSummary
 }
 
 export const MAX_DURATION = 60
@@ -81,6 +115,7 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
       start: 0,
       end: 0,
       km: distanceKm(trip.stops[i].coord, trip.stops[i + 1].coord),
+      pathKm: !trip.legs[i]?.straight && trip.legs[i]?.route?.km ? trip.legs[i].route!.km! : line.length,
     })
   }
 
@@ -149,5 +184,5 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
     zoom: legs.length ? fitZoom(ob, vp.w, vp.h, 0.16, 9) : 6,
   }
   const outroStart = t
-  return { title: trip.title, stops, legs, overview, outroStart, duration: t + OUTRO, relief }
+  return { title: trip.title, stops, legs, overview, outroStart, duration: t + OUTRO, relief, summary: summarize(trip) }
 }

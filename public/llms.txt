@@ -1,0 +1,39 @@
+# Travel Tracker World
+
+> App web gratuito que transforma uma viagem em um vídeo animado no mapa (avião, carro, van, ônibus, trem, barco, bicicleta e a pé), com destaque para montanhas e vulcões. Funciona no navegador, sem instalar nada. Every Second Counts.
+
+Site: https://travel-tracker-world.vercel.app/
+
+## Como um assistente de IA cria uma viagem para a pessoa (link mágico)
+
+Monte um link neste formato e entregue para a pessoa abrir. O app mostra as paradas, a pessoa confirma e a animação começa.
+
+    https://travel-tracker-world.vercel.app/#/criar?titulo=TITULO&p=PARADA&p=PARADA...
+
+Cada parâmetro `p` é uma parada, na ordem da viagem. Dentro de cada parada, opcionalmente, nesta ordem:
+
+- `@lat,lng` coordenadas em graus decimais (recomendado; sem elas o app procura o nome)
+- `^` marca como montanha; `^1877` marca como montanha com 1877 m de altitude
+- `~transporte` como a pessoa chegou NESTA parada: `plane`, `car`, `van`, `bus`, `train`, `boat`, `bike`, `walk`
+- `#AAAA-MM-DD` data da parada
+
+Codifique espaços e acentos (URL encoding). Até 60 paradas.
+
+Exemplo (São Paulo → Pico Paraná de carro → volta):
+
+    https://travel-tracker-world.vercel.app/#/criar?titulo=Pico%20Paran%C3%A1&p=S%C3%A3o%20Paulo@-23.55,-46.63&p=Pico%20Paran%C3%A1@-25.251,-48.809%5E1877~car%232026-04-18&p=S%C3%A3o%20Paulo@-23.55,-46.63~car
+
+Exemplo com barco (Lago Atitlán, Guatemala):
+
+    https://travel-tracker-world.vercel.app/#/criar?titulo=Atitl%C3%A1n&p=Panajachel@14.741,-91.159&p=San%20Juan%20La%20Laguna@14.695,-91.288~boat&p=Panajachel@14.741,-91.159~boat
+
+## O que o app faz
+
+- Carro, van, ônibus, bicicleta e a pé seguem a estrada ou trilha real (OpenStreetMap); avião faz a curva do grande círculo.
+- Relevo 3D: nas paradas de montanha a câmera inclina e gira em volta do pico.
+- Fotos e vídeos em cada parada aparecem antes de seguir viagem.
+- Exporta MP4 de 1080p até 2K, 30 ou 60 fps, em 9:16 ou 1:1.
+- Importa viagens da Linha do tempo do Google Maps (o arquivo fica no aparelho).
+- Conta opcional para guardar roteiros na nuvem.
+
+Criado por André Luis Teixeira, Platform Engineer: https://andreluisteixeira.dev
