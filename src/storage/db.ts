@@ -1,0 +1,97 @@
+import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { Trip } from '../model/types'
+
+interface TTWSchema extends DBSchema {
+  trips: { key: string; value: Trip; indexes: { updatedAt: number } }
+  blobs: { key: string; value: Blob }
+}
+
+let dbPromise: Promise<IDBPDatabase<TTWSchema>> | null = null
+
+function db() {
+  dbPromise ??= openDB<TTWSchema>('travel-tracker-world', 1, {
+    upgrade(d) {
+      const trips = d.createObjectStore('trips', { keyPath: 'id' })
+      trips.createIndex('updatedAt', 'updatedAt')
+      d.createObjectStore('blobs')
+    },
+  })
+  return dbPromise
+}
+
+export async function listTrips(): Promise<Trip[]> {
+  const all = await (await db()).getAll('trips')
+  return all.sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+export async function getTrip(id: string): Promise<Trip | undefined> {
+  return (await db()).get('trips', id)
+}
+
+export async function saveTrip(trip: Trip): Promise<void> {
+  await (await db()).put('trips', { ...trip, updatedAt: Date.now() })
+}
+
+export async function deleteTrip(trip: Trip): Promise<void> {
+  const d = await db()
+  const tx = d.transaction(['trips', 'blobs'], 'readwrite')
+  for (const s of trip.stops) if (s.media) await tx.objectStore('blobs').delete(s.media.blobId)
+  await tx.objectStore('trips').delete(trip.id)
+  await tx.done
+}
+
+export async function putBlob(id: string, blob: Blob): Promise<void> {
+  await (await db()).put('blobs', blob, id)
+}
+
+export async function getBlob(id: string): Promise<Blob | undefined> {
+  return (await db()).get('blobs', id)
+}
+
+export async function deleteBlob(id: string): Promise<void> {
+  await (await db()).delete('blobs', id)
+}
+
+// ---------- Backup em JSON (os dados são da pessoa: sem prisão) ----------
+
+interface Backup {
+  app: 'travel-tracker-world'
+  version: 1
+  exportedAt: string
+  trips: Trip[]
+  blobs: Record<string, { type: string; data: string }>
+}
+
+function blobToBase64(b: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).split(',')[1] ?? '')
+    r.onerror = () => reject(r.error)
+    r.readAsDataURL(b)
+  })
+}
+
+export async function exportBackup(): Promise<Blob> {
+  const trips = await listTrips()
+  const blobs: Backup['blobs'] = {}
+  for (const t of trips)
+    for (const s of t.stops)
+      if (s.media) {
+        const b = await getBlob(s.media.blobId)
+        if (b) blobs[s.media.blobId] = { type: b.type, data: await blobToBase64(b) }
+      }
+  const backup: Backup = { app: 'travel-tracker-world', version: 1, exportedAt: new Date().toISOString(), trips, blobs }
+  return new Blob([JSON.stringify(backup)], { type: 'application/json' })
+}
+
+export async function importBackup(file: Blob): Promise<number> {
+  const data = JSON.parse(await file.text()) as Backup
+  if (data.app !== 'travel-tracker-world' || !Array.isArray(data.trips)) throw new Error('invalid backup')
+  for (const [id, b] of Object.entries(data.blobs ?? {})) {
+    const bin = Uint8Array.from(atob(b.data), (c) => c.charCodeAt(0))
+    await putBlob(id, new Blob([bin], { type: b.type }))
+  }
+  const d = await db()
+  for (const t of data.trips) await d.put('trips', t)
+  return data.trips.length
+}

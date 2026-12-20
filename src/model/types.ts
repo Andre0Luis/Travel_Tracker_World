@@ -1,0 +1,84 @@
+export type Transport = 'plane' | 'car' | 'van' | 'train' | 'bus' | 'boat' | 'bike' | 'walk'
+
+export const TRANSPORTS: Transport[] = ['plane', 'car', 'van', 'train', 'bus', 'boat', 'bike', 'walk']
+
+export type LngLat = [number, number]
+
+export interface StopMedia {
+  /** Chave do blob no IndexedDB. */
+  blobId: string
+  kind: 'photo' | 'video'
+  mime: string
+  /** Data em que a foto ou o vídeo foi feito (ISO, só a data). */
+  takenAt?: string
+  /** Duração do vídeo em segundos (no máximo 10). */
+  duration?: number
+  width?: number
+  height?: number
+}
+
+export interface Stop {
+  id: string
+  name: string
+  /** País ou região, para mostrar abaixo do nome. */
+  detail?: string
+  coord: LngLat
+  /** Data de chegada (ISO, só a data). */
+  date?: string
+  media?: StopMedia
+}
+
+export interface Leg {
+  /** Transporte usado para chegar à parada de mesmo índice + 1. */
+  transport: Transport
+}
+
+export type MapStyleId = 'light' | 'dark' | 'colorful'
+export type AspectId = '9:16' | '1:1'
+
+export interface TripStyle {
+  map: MapStyleId
+  routeColor: string
+  /** Multiplicador de velocidade: 0.5 lento, 1 normal, 2 rápido. */
+  speed: number
+  aspect: AspectId
+}
+
+export interface Trip {
+  id: string
+  title: string
+  createdAt: number
+  updatedAt: number
+  stops: Stop[]
+  /** legs[i] liga stops[i] a stops[i + 1]. */
+  legs: Leg[]
+  style: TripStyle
+  /** De onde a viagem veio. */
+  source?: 'manual' | 'google'
+}
+
+export const ROUTE_COLORS = ['#F25C2A', '#0E7C86', '#FFC145', '#14213D', '#E23D6E', '#FFFFFF']
+
+export const DEFAULT_STYLE: TripStyle = {
+  map: 'light',
+  routeColor: '#F25C2A',
+  speed: 1,
+  aspect: '9:16',
+}
+
+export function newId(): string {
+  return crypto.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)
+}
+
+export function emptyTrip(title: string): Trip {
+  const now = Date.now()
+  return { id: newId(), title, createdAt: now, updatedAt: now, stops: [], legs: [], style: { ...DEFAULT_STYLE }, source: 'manual' }
+}
+
+/** Mantém legs com o tamanho certo depois de mudar as paradas. */
+export function normalizeLegs(stops: Stop[], legs: Leg[], fallback: Transport = 'plane'): Leg[] {
+  const n = Math.max(0, stops.length - 1)
+  const out = legs.slice(0, n)
+  while (out.length < n) out.push({ transport: fallback })
+  return out
+}

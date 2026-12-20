@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from 'react'
+import { LANGS, useI18n, type Lang } from '../i18n'
+import { emptyTrip, newId, type Trip } from '../model/types'
+import { deleteTrip, exportBackup, importBackup, listTrips, saveTrip } from '../storage/db'
+import { go, href } from '../router'
+import { Icon } from '../components/Icons'
+import { Logo, Symbol } from '../components/Logo'
+import { TripThumb } from '../components/TripThumb'
+import { formatDate } from '../anim/overlay'
+
+export function LangSelect() {
+  const { lang, setLang, t } = useI18n()
+  return (
+    <label>
+      <span className="sr-only">{t('lang.label')}</span>
+      <select className="lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
+        {LANGS.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
+export default function Home() {
+  const { t, locale } = useI18n()
+  const [trips, setTrips] = useState<Trip[] | null>(null)
+  const [toast, setToast] = useState<string>()
+  const fileRef = useRef<HTMLInputElement>(null)
+
+  const refresh = () => listTrips().then(setTrips).catch(() => setTrips([]))
+  useEffect(() => {
+    refresh()
+  }, [])
+  useEffect(() => {
+    if (!toast) return
+    const id = setTimeout(() => setToast(undefined), 3500)
+    return () => clearTimeout(id)
+  }, [toast])
+
+  const create = async () => {
+    const trip = emptyTrip(t('trip.untitled'))
+    await saveTrip(trip)
+    go({ name: 'editor', id: trip.id })
+  }
+
+  const duplicate = async (trip: Trip) => {
+    // Cópia sem mídias (os arquivos ficam com a viagem original).
+    const copy: Trip = {
+      ...structuredClone(trip),
+      id: newId(),
+      title: t('home.copy', { title: trip.title }),
+      createdAt: Date.now(),
+      stops: trip.stops.map((s) => ({ ...s, id: newId(), media: undefined })),
+    }
+    await saveTrip(copy)
+    refresh()
+  }
+
+  const remove = async (trip: Trip) => {
+    if (!confirm(t('home.delete.confirm', { title: trip.title }))) return
+    await deleteTrip(trip)
+    refresh()
+  }
+
+  const restore = async (file: File) => {
+    try {
+      const n = await importBackup(file)
+      setToast(t('home.backup.done', { n }))
+      refresh()
+    } catch {
+      setToast(t('home.backup.error'))
+    }
+  }
+
+  const dates = (trip: Trip) => {
+    const ds = trip.stops.map((s) => s.date).filter(Boolean) as string[]
+    if (!ds.length) return null
+    ds.sort()
+    const a = formatDate(ds[0], locale)
+    const b = formatDate(ds[ds.length - 1], locale)
+    return a === b ? a : `${a} – ${b}`
+  }
+
+  return (
+    <div className="screen">
+      <header className="topbar">
+        <Logo />
+        <span className="spacer" />
+        <LangSelect />
+      </header>
+      {toast && <div className="toast">{toast}</div>}
+      <main className="container">
+        <section className="hero">
+          <h1>{t('home.title')}</h1>
+          <div className="actions">
+            <button className="btn btn-primary" onClick={create}>
+              <Icon name="plus" /> {t('home.new')}
+            </button>
+            <a className="btn" href={href({ name: 'import' })}>
+              <Icon name="upload" /> {t('home.import')}
+            </a>
+          </div>
+        </section>
+
+        {trips && trips.length === 0 && (
+          <section className="empty card">
+            <Symbol />
+            <h2>{t('home.empty.title')}</h2>
+            <p className="muted">{t('home.empty.body')}</p>
+          </section>
+        )}
+
+        {trips && trips.length > 0 && (
+          <section className="trip-grid">
+            {trips.map((trip) => (
+              <article key={trip.id} className="card trip-card">
+                <a className="thumb" href={href({ name: 'editor', id: trip.id })} aria-label={trip.title}>
+                  <TripThumb trip={trip} />
+                </a>
+                <div className="body">
+                  <h3>{trip.title}</h3>
+                  <span className="muted small">
+                    {trip.stops.length === 1 ? t('home.stops.one') : t('home.stops', { n: trip.stops.length })}
+                    {dates(trip) ? ` · ${dates(trip)}` : ''}
+                  </span>
+                  <div className="row">
+                    <a className="btn btn-small" href={href({ name: 'editor', id: trip.id })}>
+                      <Icon name="edit" /> {t('home.edit')}
+                    </a>
+                    <button className="btn btn-small btn-ghost" onClick={() => duplicate(trip)}>
+                      <Icon name="copy" /> {t('home.duplicate')}
+                    </button>
+                    <button className="btn btn-small btn-ghost btn-danger" onClick={() => remove(trip)}>
+                      <Icon name="trash" /> {t('home.delete')}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+
+        <div className="footer-tools">
+          <span className="muted small">{t('home.privacy')}</span>
+          <span className="spacer" style={{ flex: 1 }} />
+          <button className="btn btn-small" onClick={async () => download(await exportBackup(), `travel-tracker-world-backup-${new Date().toISOString().slice(0, 10)}.json`)}>
+            <Icon name="download" /> {t('home.backup.export')}
+          </button>
+          <button className="btn btn-small" onClick={() => fileRef.current?.click()}>
+            <Icon name="upload" /> {t('home.backup.import')}
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) restore(f)
+              e.target.value = ''
+            }}
+          />
+        </div>
+      </main>
+    </div>
+  )
+}
