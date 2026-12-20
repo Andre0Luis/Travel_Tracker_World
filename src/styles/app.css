@@ -943,3 +943,160 @@ select.lang {
   padding: 4px 12px;
   font-size: 13px;
 }
+
+/* Conta */
+.container.narrow {
+  max-width: 460px;
+}
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.account .about-hero h1 {
+  font-size: 24px;
+}
+.btn.google {
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid var(--line);
+  justify-content: center;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.or::before,
+.or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.account-form {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.account-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.account-form input {
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+.account-links {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+button.link {
+  border: 0;
+  background: none;
+  color: var(--ocean);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px;
+}
+.account-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.account-card div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: inline-grid;
+  place-items: center;
+  background: var(--surface-2);
+  flex: none;
+}
+.avatar.sm {
+  width: 24px;
+  height: 24px;
+}
+.account-btn {
+  gap: 6px;
+}
+@media (max-width: 420px) {
+  .hide-sm {
+    display: none;
+  }
+}
+
+/* Admin */
+.admin {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.admin h3 {
+  margin-bottom: 10px;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.stat {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat .value {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 30px;
+}
+.stat.accent .value {
+  color: var(--route);
+}
+.chart-card {
+  padding: 18px;
+}
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 140px;
+}
+.bar {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.bar span {
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--ocean);
+}
+.bars-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}

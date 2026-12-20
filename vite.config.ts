@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { CSP } from './csp.ts'
 
 // Caminhos relativos: o mesmo build roda no GitHub Pages (/Travel_Tracker_World/),
 // na Vercel ou em qualquer hospedagem estática.
@@ -9,6 +10,12 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 1600 },
   plugins: [
     react(),
+    {
+      // CSP como <meta> só no build (o GitHub Pages não deixa definir cabeçalhos).
+      name: 'csp-meta',
+      apply: 'build',
+      transformIndexHtml: (html) => html.replace('<meta charset="UTF-8" />', `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${CSP}" />`),
+    },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],

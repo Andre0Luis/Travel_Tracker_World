@@ -23,6 +23,7 @@ export function detectLang(): Lang {
   return 'en'
 }
 
+export type { Key }
 export type TFn = (key: Key, vars?: Record<string, string | number>) => string
 
 export function translate(lang: Lang, key: Key, vars?: Record<string, string | number>): string {

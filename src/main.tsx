@@ -11,13 +11,16 @@ import './styles/app.css'
 import { registerSW } from 'virtual:pwa-register'
 import { I18nProvider } from './i18n'
 import App from './App'
+import { AuthProvider } from './cloud/auth'
 
 registerSW({ immediate: true })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <I18nProvider>
-      <App />
+      <AuthProvider>
+        <App />
+      </AuthProvider>
     </I18nProvider>
   </StrictMode>,
 )

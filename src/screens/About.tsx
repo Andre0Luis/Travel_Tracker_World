@@ -47,6 +47,7 @@ export default function About() {
             <li>{t('about.privacy.local')}</li>
             <li>{t('about.privacy.search')}</li>
             <li>{t('about.privacy.account')}</li>
+            <li>{t('about.privacy.presence')}</li>
             <li>{t('about.privacy.backup')}</li>
           </ul>
         </section>
