@@ -1,4 +1,4 @@
-import { Map as MLMap, setWorkerUrl } from 'maplibre-gl'
+import { Map as MLMap, setWorkerUrl, type StyleSpecification } from 'maplibre-gl'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Camera } from '../anim/frame'
@@ -10,7 +10,7 @@ setWorkerUrl(workerUrl)
 
 export interface StageOptions {
   container: HTMLElement
-  styleUrl: string
+  styleUrl: string | StyleSpecification
   camera: Camera
   interactive?: boolean
   /** Necessário para copiar o canvas do mapa quadro a quadro na exportação. */

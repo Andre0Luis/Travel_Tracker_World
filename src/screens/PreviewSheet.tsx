@@ -78,18 +78,33 @@ export default function PreviewSheet({
           </div>
         )}
         {tab === 'speed' && (
-          <div className="chip-row">
-            {(
-              [
-                [0.6, 'slow'],
-                [1, 'normal'],
-                [1.6, 'fast'],
-              ] as const
-            ).map(([v, k]) => (
-              <button key={k} className="chip" aria-pressed={style.speed === v} onClick={() => set({ speed: v })}>
-                {t(`preview.speed.${k}`)}
-              </button>
-            ))}
+          <div className="speed-ctl">
+            <div className="chip-row">
+              {(
+                [
+                  [0.6, 'slow'],
+                  [1, 'normal'],
+                  [1.6, 'fast'],
+                ] as const
+              ).map(([v, k]) => (
+                <button key={k} className="chip" aria-pressed={style.speed === v} onClick={() => set({ speed: v })}>
+                  {t(`preview.speed.${k}`)}
+                </button>
+              ))}
+            </div>
+            <label className="speed-slider">
+              <span>{t('preview.speed.fine')}</span>
+              <input
+                type="range"
+                min={0.3}
+                max={3}
+                step={0.05}
+                value={style.speed}
+                onChange={(e) => set({ speed: Math.round(Number(e.target.value) * 100) / 100 })}
+                aria-valuetext={style.speed.toFixed(2) + '×'}
+              />
+              <output>{style.speed.toFixed(2).replace(/0$/, '')}×</output>
+            </label>
           </div>
         )}
         {tab === 'format' && (

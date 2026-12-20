@@ -19,6 +19,10 @@ export interface StopMedia {
 
 export type StopKind = 'city' | 'mountain'
 
+export type StopPause = 'short' | 'long'
+
+export const MAX_NOTE = 90
+
 export const MAX_MEDIA_PER_STOP = 6
 
 export interface Stop {
@@ -35,6 +39,10 @@ export interface Stop {
   kind?: StopKind
   /** Altitude em metros (montanhas). */
   altitude?: number
+  /** Legenda curta mostrada no vídeo na chegada. */
+  note?: string
+  /** Tempo parado no lugar: rápido, normal (sem valor) ou longo. */
+  pause?: StopPause
   /** @deprecated versão antiga com uma só mídia; lida por migrateTrip. */
   media?: StopMedia
 }
@@ -60,11 +68,16 @@ export interface Leg {
   transport: Transport
   /** Por terra: true = linha curva em vez da estrada real. */
   straight?: boolean
+  /**
+   * Curvatura da linha (avião, barco e trechos sem estrada): 0 = reta,
+   * positivo curva para a esquerda, negativo para a direita. Sem valor, usa o padrão do transporte.
+   */
+  bend?: number
   /** Estrada calculada (OSRM), guardada para funcionar offline. */
   route?: { key: string; line: string; km?: number }
 }
 
-export type MapStyleId = 'light' | 'dark' | 'colorful'
+export type MapStyleId = 'light' | 'dark' | 'colorful' | 'satellite'
 export type AspectId = '9:16' | '1:1'
 
 export interface TripStyle {

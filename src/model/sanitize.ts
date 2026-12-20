@@ -1,4 +1,4 @@
-import { DEFAULT_STYLE, MAX_MEDIA_PER_STOP, normalizeLegs, TRANSPORTS, type Leg, type Stop, type StopMedia, type Transport, type Trip } from './types'
+import { DEFAULT_STYLE, MAX_MEDIA_PER_STOP, MAX_NOTE, normalizeLegs, TRANSPORTS, type Leg, type Stop, type StopMedia, type Transport, type Trip } from './types'
 
 /**
  * Tudo que entra de fora (backup, nuvem) passa por aqui: só campos conhecidos,
@@ -57,6 +57,8 @@ function stop(v: unknown): Stop | undefined {
     gallery: gallery.length ? gallery : undefined,
     kind: o.kind === 'mountain' ? 'mountain' : o.kind === 'city' ? 'city' : undefined,
     altitude: num(o.altitude, -500, 9000),
+    note: str(o.note, MAX_NOTE)?.trim() || undefined,
+    pause: o.pause === 'short' || o.pause === 'long' ? o.pause : undefined,
   }
 }
 
@@ -69,6 +71,8 @@ function leg(v: unknown): Leg {
   const t = o.transport
   const out: Leg = { transport: (TRANSPORTS as unknown[]).includes(t) ? (t as Transport) : 'plane' }
   if (o.straight === true) out.straight = true
+  const bend = num(o.bend, -0.6, 0.6)
+  if (bend !== undefined) out.bend = bend
   const r = obj(o.route)
   if (r && typeof r.key === 'string' && ROUTE_KEY_RE.test(r.key) && typeof r.line === 'string' && POLYLINE_RE.test(r.line)) {
     out.route = { key: r.key, line: r.line }
@@ -96,7 +100,7 @@ export function sanitizeTrip(v: unknown): Trip | undefined {
     stops,
     legs: normalizeLegs(stops, legs),
     style: {
-      map: st.map === 'dark' || st.map === 'colorful' || st.map === 'light' ? st.map : DEFAULT_STYLE.map,
+      map: st.map === 'dark' || st.map === 'colorful' || st.map === 'light' || st.map === 'satellite' ? st.map : DEFAULT_STYLE.map,
       routeColor: typeof st.routeColor === 'string' && COLOR_RE.test(st.routeColor) ? st.routeColor : DEFAULT_STYLE.routeColor,
       speed: num(st.speed, 0.25, 4) ?? DEFAULT_STYLE.speed,
       relief: st.relief === false ? false : true,

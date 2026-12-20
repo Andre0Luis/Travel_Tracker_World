@@ -1,3 +1,4 @@
+import type { StyleSpecification } from 'maplibre-gl'
 import type { Map as MLMap } from 'maplibre-gl'
 import { boundsOf, legPath, unwrap } from '../geo/geo'
 import type { Trip } from '../model/types'
@@ -13,7 +14,7 @@ const H = 360
 const CACHE = 'ttw-thumbs-v1'
 
 let map: MLMap | null = null
-let mapStyle = ''
+let mapStyle: string | StyleSpecification = ''
 let queue: Promise<unknown> = Promise.resolve()
 
 export function thumbKey(trip: Trip): string {
@@ -45,7 +46,7 @@ async function store(trip: Trip, blob: Blob) {
   await c.put(cacheUrl(trip), new Response(blob, { headers: { 'content-type': blob.type } }))
 }
 
-function ensureMap(styleUrl: string): MLMap {
+function ensureMap(styleUrl: string | StyleSpecification): MLMap {
   if (!map) {
     const el = document.createElement('div')
     el.setAttribute('aria-hidden', 'true')
@@ -190,7 +191,7 @@ export async function tripPoster(trip: Trip, locale: string): Promise<Blob | und
     const dates = trip.stops.map((s) => s.date).filter(Boolean).sort() as string[]
     const fmt = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(locale, { month: 'short', year: 'numeric' })
     ctx.fillStyle = '#FFFFFF'
-    ctx.font = '800 58px Sora, sans-serif'
+    ctx.font = "800 58px 'Plus Jakarta Sans', sans-serif"
     ctx.textBaseline = 'alphabetic'
     ctx.fillText(trip.title.slice(0, 40), 60, MH + 95, PW - 120)
     ctx.fillStyle = 'rgba(255,255,255,0.7)'
@@ -207,14 +208,14 @@ export async function tripPoster(trip: Trip, locale: string): Promise<Blob | und
     items.forEach(([v, l], i) => {
       const x = 60 + col * i
       ctx.fillStyle = '#FFC145'
-      ctx.font = '800 54px Sora, sans-serif'
+      ctx.font = "800 54px 'Plus Jakarta Sans', sans-serif"
       ctx.fillText(v, x, MH + 240, col - 10)
       ctx.fillStyle = 'rgba(255,255,255,0.75)'
       ctx.font = '600 26px Inter, sans-serif'
       ctx.fillText(l, x, MH + 278, col - 10)
     })
     ctx.fillStyle = '#F25C2A'
-    ctx.font = '800 22px Sora, sans-serif'
+    ctx.font = "800 22px 'Plus Jakarta Sans', sans-serif"
     ctx.textAlign = 'right'
     ctx.fillText('TRAVEL TRACKER WORLD · EVERY SECOND COUNTS', PW - 60, PH - 28)
     return await new Promise((r) => canvas.toBlob((bl) => r(bl ?? undefined), 'image/png'))

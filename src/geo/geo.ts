@@ -64,6 +64,70 @@ export function unwrap(pts: LngLat[]): LngLat[] {
   return out
 }
 
+export const MAX_BEND = 0.6
+
+/** Curvatura padrão de cada transporte (leve no avião, maior no barco). */
+export function defaultBend(transport: Transport): number {
+  if (transport === 'plane') return 0.12
+  if (transport === 'boat') return 0.18
+  if (transport === 'walk' || transport === 'bike') return 0.06
+  return 0.1
+}
+
+export function bendOf(transport: Transport, leg?: Leg): number {
+  const b = leg && leg.transport === transport && typeof leg.bend === 'number' ? leg.bend : defaultBend(transport)
+  return Math.max(-MAX_BEND, Math.min(MAX_BEND, b))
+}
+
+/** Linha sem curva extra: grande círculo no avião, reta nos outros. */
+function basePath(a: LngLat, b: LngLat, transport: Transport): LngLat[] {
+  if (transport === 'plane') {
+    // Alinha a rota com a longitude de partida (que pode estar fora de -180..180).
+    const gc = greatCircle(a, b)
+    const shift = Math.round((a[0] - gc[0][0]) / 360) * 360
+    return gc.map(([x, y]) => [x + shift, y] as LngLat)
+  }
+  return softCurve(a, b, 64, 0)
+}
+
+/** Desloca a linha para o lado, no formato de uma parábola (máximo no meio). */
+function bendPath(base: LngLat[], bend: number): LngLat[] {
+  if (!bend || base.length < 2) return base
+  const a = base[0]
+  const b = base[base.length - 1]
+  const dx = b[0] - a[0]
+  const dy = b[1] - a[1]
+  const n = base.length - 1
+  return base.map(([x, y], i) => {
+    const t = i / n
+    const k = 4 * t * (1 - t) * 0.5 * bend
+    return [x - dy * k, y + dx * k] as LngLat
+  })
+}
+
+/** Ponto do meio da linha, onde fica a alça que o usuário arrasta. */
+export function bendHandle(a: LngLat, b: LngLat, transport: Transport, leg?: Leg): LngLat {
+  const p = bendPath(basePath(a, b, transport), bendOf(transport, leg))
+  return p[Math.floor(p.length / 2)]
+}
+
+/** Converte a posição arrastada da alça em curvatura. */
+export function bendFromHandle(a: LngLat, b: LngLat, transport: Transport, handle: LngLat): number {
+  const base = basePath(a, b, transport)
+  const mid = base[Math.floor(base.length / 2)]
+  const bb = base[base.length - 1]
+  const dx = bb[0] - base[0][0]
+  const dy = bb[1] - base[0][1]
+  const d2 = dx * dx + dy * dy
+  if (!d2) return 0
+  // A alça pode estar numa cópia do mundo vizinha.
+  const hx = handle[0] + 360 * Math.round((mid[0] - handle[0]) / 360)
+  const bend = (2 * ((hx - mid[0]) * -dy + (handle[1] - mid[1]) * dx)) / d2
+  const r = Math.max(-MAX_BEND, Math.min(MAX_BEND, bend))
+  // Perto de zero vira reta, para ficar fácil "desligar" a curva.
+  return Math.abs(r) < 0.025 ? 0 : Math.round(r * 1000) / 1000
+}
+
 export function legPath(a: LngLat, b: LngLat, transport: Transport, leg?: Leg): LngLat[] {
   const road = leg && leg.transport === transport ? storedRoad(wrapLng(a), wrapLng(b), leg) : undefined
   if (road) {
@@ -71,14 +135,7 @@ export function legPath(a: LngLat, b: LngLat, transport: Transport, leg?: Leg): 
     const shift = Math.round((a[0] - road[0][0]) / 360) * 360
     return unwrap(road.map(([x, y]) => [x + shift, y] as LngLat))
   }
-  if (transport === 'plane') {
-    // Alinha a rota com a longitude de partida (que pode estar fora de -180..180).
-    const gc = greatCircle(a, b)
-    const shift = Math.round((a[0] - gc[0][0]) / 360) * 360
-    return gc.map(([x, y]) => [x + shift, y] as LngLat)
-  }
-  const bend = transport === 'boat' ? 0.18 : transport === 'walk' || transport === 'bike' ? 0.06 : 0.1
-  return softCurve(a, b, 64, bend)
+  return bendPath(basePath(a, b, transport), bendOf(transport, leg))
 }
 
 export interface Polyline {

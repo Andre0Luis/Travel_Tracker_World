@@ -53,7 +53,7 @@ export function formatDate(iso: string | undefined, locale: string): string | un
 
 function drawDateBadge(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number) {
   ctx.save()
-  ctx.font = `700 ${size}px Sora, sans-serif`
+  ctx.font = `700 ${size}px 'Plus Jakarta Sans', sans-serif`
   const tw = ctx.measureText(text).width
   const h = size * 2.2
   const w = tw + h * 1.45
@@ -321,6 +321,49 @@ function drawTrailFx(
   ctx.restore()
 }
 
+/** Quebra o texto em até `maxLines` linhas que cabem em `maxW`. */
+export function wrapText(measure: (s: string) => number, text: string, maxW: number, maxLines = 2): string[] {
+  const words = text.split(/\s+/).filter(Boolean)
+  const lines: string[] = []
+  let cur = ''
+  for (const wd of words) {
+    const next = cur ? cur + ' ' + wd : wd
+    if (measure(next) <= maxW || !cur) cur = next
+    else {
+      lines.push(cur)
+      cur = wd
+      if (lines.length === maxLines) break
+    }
+  }
+  if (lines.length < maxLines && cur) lines.push(cur)
+  if (lines.length === maxLines && words.join(' ').length > lines.join(' ').length) {
+    let last = lines[maxLines - 1]
+    while (last.length > 1 && measure(last + '…') > maxW) last = last.slice(0, -1)
+    lines[maxLines - 1] = last.replace(/\s+$/, '') + '…'
+  }
+  return lines
+}
+
+function drawNote(ctx: CanvasRenderingContext2D, text: string, cx: number, top: number, maxW: number, unit: number) {
+  ctx.save()
+  ctx.font = `600 ${unit * 2.5}px Inter, sans-serif`
+  const lines = wrapText((s) => ctx.measureText(s).width, text, maxW - unit * 5)
+  const lh = unit * 3.4
+  const bw = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width)) + unit * 5)
+  const bh = lines.length * lh + unit * 2.6
+  ctx.shadowColor = 'rgba(11,19,40,0.25)'
+  ctx.shadowBlur = unit * 2
+  roundRect(ctx, cx - bw / 2, top, bw, bh, unit * 2.2)
+  ctx.fillStyle = 'rgba(255,255,255,0.95)'
+  ctx.fill()
+  ctx.shadowBlur = 0
+  ctx.fillStyle = INK
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  lines.forEach((l, i) => ctx.fillText(l, cx, top + unit * 1.3 + lh * (i + 0.5)))
+  ctx.restore()
+}
+
 function drawMountainGlyph(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string) {
   ctx.beginPath()
   ctx.moveTo(x - size, y + size * 0.7)
@@ -359,7 +402,7 @@ function drawFocus(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, 
   const mountain = stop.kind === 'mountain'
   const nameY = square ? h * 0.1 : h * 0.12
   ctx.save()
-  ctx.font = `800 ${unit * 4.6}px Sora, sans-serif`
+  ctx.font = `800 ${unit * 4.6}px 'Plus Jakarta Sans', sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   const tw = Math.min(ctx.measureText(stop.name).width, w * 0.8)
@@ -381,7 +424,7 @@ function drawFocus(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, 
   let badgeY = nameY + unit * 5.6
   if (parts.length) {
     ctx.save()
-    ctx.font = `800 ${unit * 2.3}px Sora, sans-serif`
+    ctx.font = `800 ${unit * 2.3}px 'Plus Jakarta Sans', sans-serif`
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
     const label = parts.join('  ')
@@ -395,9 +438,15 @@ function drawFocus(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, 
     badgeY += unit * 4.4
   }
   if (date && !media) {
-    ctx.font = `700 ${unit * 1.9}px Sora, sans-serif`
+    ctx.font = `700 ${unit * 1.9}px 'Plus Jakarta Sans', sans-serif`
     const bw = ctx.measureText(date).width + unit * 1.9 * 2.2 * 1.45
     drawDateBadge(ctx, date, w / 2 - bw / 2, badgeY, unit * 1.9)
+  }
+
+  // Legenda da parada, embaixo (abaixo da foto quando houver).
+  if (stop.note) {
+    const cardBottom = media && slide ? (square ? h * 0.56 : h * 0.5) + ((square ? w * 0.46 : w * 0.68) * 1.25) / 2 + unit : nameY + unit * 14
+    drawNote(ctx, stop.note, w / 2, Math.min(cardBottom + unit * 4.5, h - unit * 15), w * 0.82, unit)
   }
 
   if (media && slide) {
@@ -465,7 +514,7 @@ function drawTitle(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, 
   ctx.fillStyle = '#FFFFFF'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = `800 ${unit * 4.4}px Sora, sans-serif`
+  ctx.font = `800 ${unit * 4.4}px 'Plus Jakarta Sans', sans-serif`
   ctx.shadowColor = 'rgba(0,0,0,0.25)'
   ctx.shadowBlur = unit
   ctx.fillText(tl.title, env.w / 2, env.h * 0.075, env.w * 0.9)
@@ -498,7 +547,7 @@ function drawOdometer(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameStat
   const text = `${Math.round(st.km).toLocaleString(env.locale)} km`
   ctx.save()
   ctx.globalAlpha = a * (1 - st.summaryAlpha)
-  ctx.font = `700 ${unit * 2.6}px Sora, sans-serif`
+  ctx.font = `700 ${unit * 2.6}px 'Plus Jakarta Sans', sans-serif`
   const tw = ctx.measureText(text).width
   const x = unit * 3
   const y = env.h - unit * 9.5
@@ -538,7 +587,7 @@ function drawSummary(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState
   items.forEach(([v, l], i) => {
     const x = cx + col * i + col / 2
     ctx.fillStyle = '#FFFFFF'
-    ctx.font = `800 ${unit * 4.6}px Sora, sans-serif`
+    ctx.font = `800 ${unit * 4.6}px 'Plus Jakarta Sans', sans-serif`
     ctx.fillText(v, x, cy + unit * 6, col * 0.92)
     ctx.fillStyle = 'rgba(255,255,255,0.75)'
     ctx.font = `600 ${unit * 2.2}px Inter, sans-serif`
@@ -546,7 +595,7 @@ function drawSummary(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState
   })
   if (s.highest) {
     ctx.fillStyle = SUN
-    ctx.font = `700 ${unit * 2.5}px Sora, sans-serif`
+    ctx.font = `700 ${unit * 2.5}px 'Plus Jakarta Sans', sans-serif`
     ctx.fillText(`▲ ${L.highest}: ${s.highest.name} · ${Math.round(s.highest.altitude).toLocaleString(env.locale)} m`, env.w / 2, cy + unit * 17.5, cw * 0.92)
   }
   ctx.restore()

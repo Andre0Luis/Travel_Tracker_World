@@ -1,9 +1,17 @@
 import { useEffect, useRef } from 'react'
-import { NavigationControl, type GeoJSONSource, type Map as MLMap } from 'maplibre-gl'
-import { boundsOf, legPath, unwrap } from '../geo/geo'
+import { Marker, NavigationControl, type GeoJSONSource, type Map as MLMap } from 'maplibre-gl'
+import { bendFromHandle, bendHandle, boundsOf, legPath, unwrap } from '../geo/geo'
+import { roadProfile } from '../geo/roads'
 import { createMap } from '../map/stage'
 import { MAP_STYLES } from '../map/styles'
-import type { Trip } from '../model/types'
+import type { LngLat, Trip } from '../model/types'
+
+/** Trechos desenhados como curva (sem estrada real), onde a alça de curvatura aparece. */
+export function curvedLeg(trip: Trip, i: number): boolean {
+  const l = trip.legs[i]
+  if (!l) return false
+  return !roadProfile(l.transport) || !!l.straight
+}
 
 function toGeo(trip: Trip) {
   const coords = unwrap(trip.stops.map((s) => s.coord))
@@ -25,11 +33,15 @@ function toGeo(trip: Trip) {
 }
 
 /** Mapa interativo do editor: mostra as paradas e a rota estática. */
-export function EditorMap({ trip }: { trip: Trip }) {
+export function EditorMap({ trip, onBend }: { trip: Trip; onBend?: (leg: number, bend: number) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MLMap | null>(null)
   const tripRef = useRef(trip)
   tripRef.current = trip
+  const onBendRef = useRef(onBend)
+  onBendRef.current = onBend
+  const handles = useRef<Marker[]>([])
+  const dragging = useRef(false)
 
   useEffect(() => {
     if (!ref.current) return
@@ -78,7 +90,7 @@ export function EditorMap({ trip }: { trip: Trip }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const key = JSON.stringify([trip.stops.map((s) => s.coord), trip.legs.map((l) => [l.transport, l.straight, l.route?.key])])
+  const key = JSON.stringify([trip.stops.map((s) => s.coord), trip.legs.map((l) => [l.transport, l.straight, l.route?.key, l.bend])])
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
@@ -91,6 +103,43 @@ export function EditorMap({ trip }: { trip: Trip }) {
     fit(map, g.all, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
+
+  // Alças de curvatura: um ponto no meio de cada trecho curvo, que dá para arrastar.
+  const handleKey = JSON.stringify([key, trip.legs.map((l) => l.bend)])
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !onBendRef.current || dragging.current) return
+    for (const h of handles.current) h.remove()
+    handles.current = []
+    const coords = unwrap(trip.stops.map((s) => s.coord))
+    coords.slice(1).forEach((b, i) => {
+      if (!curvedLeg(trip, i)) return
+      const a = coords[i]
+      const transport = trip.legs[i].transport
+      const el = document.createElement('div')
+      el.className = 'bend-handle'
+      el.title = trip.stops[i].name + ' → ' + trip.stops[i + 1].name
+      const m = new Marker({ element: el, draggable: true }).setLngLat(bendHandle(a, b, transport, trip.legs[i])).addTo(map)
+      const live = () => {
+        const ll = m.getLngLat()
+        const bend = bendFromHandle(a, b, transport, [ll.lng, ll.lat] as LngLat)
+        const t = tripRef.current
+        const legs = t.legs.map((l, j) => (j === i ? { ...l, bend } : l))
+        ;(map.getSource('route') as GeoJSONSource | undefined)?.setData(toGeo({ ...t, legs }).lines)
+        return bend
+      }
+      m.on('dragstart', () => (dragging.current = true))
+      m.on('drag', live)
+      m.on('dragend', () => {
+        dragging.current = false
+        const bend = live()
+        m.setLngLat(bendHandle(a, b, transport, { ...trip.legs[i], bend }))
+        onBendRef.current?.(i, bend)
+      })
+      handles.current.push(m)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [handleKey])
 
   useEffect(() => {
     const map = mapRef.current
