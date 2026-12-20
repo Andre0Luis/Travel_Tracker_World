@@ -94,6 +94,7 @@ const en: Dict = {
   'link.edit.cancel': "Close",
   'link.edit.tip': "Wrong place? Search for the right one here",
   'link.edit.placeholder': "Search the right place for {name}",
+  'share.close': "Close",
   'share.title': "Share the app",
   'share.body': "Send Travel Tracker World to friends or post it in your stories.",
   'share.native': "Share (WhatsApp, Instagram...)",

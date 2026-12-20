@@ -94,6 +94,7 @@ const es: Dict = {
   'link.edit.cancel': "Cerrar",
   'link.edit.tip': "¿Lugar equivocado? Busca el correcto aquí",
   'link.edit.placeholder': "Busca el lugar correcto para {name}",
+  'share.close': "Cerrar",
   'share.title': "Compartir la app",
   'share.body': "Envía Travel Tracker World a tus amigos o publícalo en tus historias.",
   'share.native': "Compartir (WhatsApp, Instagram...)",

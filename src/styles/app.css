@@ -2386,30 +2386,36 @@ button.link {
 
 /* Compartilhar o app */
 .share-app {
-  position: relative;
   display: inline-flex;
   justify-content: center;
 }
 .site-footer .share-app {
   margin-bottom: 12px;
 }
-.share-pop {
-  position: absolute;
-  z-index: 60;
-  top: calc(100% + 8px);
-  right: 0;
-  width: min(300px, calc(100vw - 24px));
+.share-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
   display: grid;
-  gap: 10px;
-  padding: 14px;
+  place-items: center;
+  padding: 16px;
+  background: rgba(20, 33, 61, 0.45);
+  animation: tip-in 0.15s ease-out;
+}
+.share-pop {
+  width: min(360px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
   text-align: left;
 }
-.site-footer .share-pop {
-  top: auto;
-  bottom: calc(100% + 8px);
-  right: auto;
-  left: 50%;
-  transform: translateX(-50%);
+.share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .share-grid {
   display: grid;
@@ -2428,14 +2434,13 @@ button.link {
   color: #fff;
 }
 @media (max-width: 600px) {
-  .share-pop,
-  .site-footer .share-pop {
-    position: fixed;
-    top: auto;
-    bottom: 16px;
-    left: 12px;
-    right: 12px;
-    width: auto;
-    transform: none;
+  .share-backdrop {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .share-pop {
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 }

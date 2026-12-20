@@ -93,6 +93,7 @@ const pt = {
   'link.edit.cancel': "Fechar",
   'link.edit.tip': "Achou o lugar errado? Procure o certo aqui",
   'link.edit.placeholder': "Procure o lugar certo para {name}",
+  'share.close': "Fechar",
   'share.title': "Compartilhar o app",
   'share.body': "Mande o Travel Tracker World para os amigos ou poste nos stories.",
   'share.native': "Compartilhar (WhatsApp, Instagram...)",

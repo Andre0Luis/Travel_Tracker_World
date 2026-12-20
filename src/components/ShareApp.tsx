@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useI18n } from '../i18n'
 import { Icon } from './Icons'
 import { SITE_URL } from '../cloud/config'
@@ -20,19 +21,17 @@ export function ShareApp({ compact }: { compact?: boolean }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
   const text = t('share.text')
 
   useEffect(() => {
     if (!open) return
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
     }
   }, [open])
 
@@ -55,7 +54,7 @@ export function ShareApp({ compact }: { compact?: boolean }) {
   }
 
   return (
-    <div className="share-app" ref={ref}>
+    <div className="share-app">
       <button
         type="button"
         className={compact ? 'btn btn-small btn-ghost' : 'btn btn-primary share-cta'}
@@ -67,27 +66,37 @@ export function ShareApp({ compact }: { compact?: boolean }) {
         <Icon name="share" />
         {!compact && <span>{t('share.title')}</span>}
       </button>
-      {open && (
-        <div className="share-pop card" role="dialog" aria-label={t('share.title')}>
-          <p className="small muted">{t('share.body')}</p>
-          {typeof navigator.share === 'function' && (
-            <button type="button" className="btn btn-primary" onClick={native}>
-              <Icon name="share" /> {t('share.native')}
-            </button>
-          )}
-          <div className="share-grid">
-            {shareTargets(text, SITE_URL).map((s) => (
-              <a key={s.id} className={`btn btn-small share-${s.id}`} href={s.href} target="_blank" rel="noopener noreferrer">
-                {s.label}
-              </a>
-            ))}
-          </div>
-          <button type="button" className="btn btn-small" onClick={copy}>
-            <Icon name="copy" /> {copied ? t('share.copied') : t('share.copy')}
-          </button>
-          <p className="small muted">{t('share.instagram')}</p>
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div className="share-backdrop" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+            <div className="share-pop card" role="dialog" aria-modal="true" aria-label={t('share.title')}>
+              <div className="share-head">
+                <strong>{t('share.title')}</strong>
+                <button type="button" className="btn btn-ghost btn-small" aria-label={t('share.close')} onClick={() => setOpen(false)}>
+                  <Icon name="close" />
+                </button>
+              </div>
+              <p className="small muted">{t('share.body')}</p>
+              {typeof navigator.share === 'function' && (
+                <button type="button" className="btn btn-primary" onClick={native}>
+                  <Icon name="share" /> {t('share.native')}
+                </button>
+              )}
+              <div className="share-grid">
+                {shareTargets(text, SITE_URL).map((s) => (
+                  <a key={s.id} className={`btn btn-small share-${s.id}`} href={s.href} target="_blank" rel="noopener noreferrer">
+                    {s.label}
+                  </a>
+                ))}
+              </div>
+              <button type="button" className="btn btn-small" onClick={copy}>
+                <Icon name="copy" /> {copied ? t('share.copied') : t('share.copy')}
+              </button>
+              <p className="small muted">{t('share.instagram')}</p>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
