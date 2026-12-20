@@ -20,6 +20,7 @@ export const CSP = [
     'https://tiles.maps.eox.at',
     'https://photon.komoot.io',
     'https://nominatim.openstreetmap.org',
+    'https://www.wikidata.org',
     'https://api.open-meteo.com',
     'https://routing.openstreetmap.de',
     'https://firestore.googleapis.com',

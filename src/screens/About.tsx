@@ -10,6 +10,8 @@ const CREDITS: [string, string][] = [
   ['MapLibre', 'https://maplibre.org'],
   ['Photon (komoot)', 'https://photon.komoot.io'],
   ['Nominatim (OpenStreetMap)', 'https://nominatim.openstreetmap.org'],
+  ['GeoNames (CC BY 4.0)', 'https://www.geonames.org'],
+  ['Wikidata (CC0)', 'https://www.wikidata.org'],
   ['Open-Meteo', 'https://open-meteo.com'],
   ['Sentinel-2 cloudless 2016 (EOX, CC BY 4.0)', 'https://s2maps.eu'],
   ['AWS Terrain Tiles', 'https://registry.opendata.aws/terrain-tiles/'],

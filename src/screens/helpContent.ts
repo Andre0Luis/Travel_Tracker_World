@@ -109,7 +109,7 @@ const pt: HelpContent = {
         'Link: envia o roteiro para um amigo, que abre a viagem pronta no celular dele (sem as fotos).',
         'Pôster: gera uma imagem do roteiro com mapa, paradas e números.',
         'GPX: baixa a rota para usar no Strava, Wikiloc, Google Earth ou relógio GPS.',
-        'Assistentes de IA (como o Meta AI) podem montar um link pronto. Veja "Para assistentes de IA" no rodapé.',
+        'Assistentes de IA (como o ChatGPT) podem montar um link pronto. Use o botão "Criar com IA" na tela inicial.',
       ],
     },
     {
@@ -226,7 +226,7 @@ const en: HelpContent = {
         'Link: sends the itinerary to a friend, who opens the ready trip on their phone (without photos).',
         'Poster: creates an image of the itinerary with map, stops and numbers.',
         'GPX: downloads the route for Strava, Wikiloc, Google Earth or a GPS watch.',
-        'AI assistants (like Meta AI) can build a ready link. See "For AI assistants" in the footer.',
+        'AI assistants (like ChatGPT) can build a ready link. Use the "Create with AI" button on the home screen.',
       ],
     },
     {
@@ -343,7 +343,7 @@ const es: HelpContent = {
         'Enlace: envía el itinerario a un amigo, que abre el viaje listo en su teléfono (sin fotos).',
         'Póster: genera una imagen del itinerario con mapa, paradas y números.',
         'GPX: descarga la ruta para Strava, Wikiloc, Google Earth o un reloj GPS.',
-        'Los asistentes de IA (como Meta AI) pueden armar un enlace listo. Mira "Para asistentes de IA" en el pie.',
+        'Los asistentes de IA (como ChatGPT) pueden armar un enlace listo. Usa el botón "Crear con IA" en la pantalla de inicio.',
       ],
     },
     {
