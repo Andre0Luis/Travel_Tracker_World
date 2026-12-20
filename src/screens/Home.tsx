@@ -90,10 +90,49 @@ function AccountButton() {
   if (!auth.enabled) return null
   const a = auth.registered ? auth.account : null
   return (
-    <a className="btn btn-small btn-ghost account-btn" href={href({ name: 'account' })} aria-label={t('account.title')}>
+    <a
+      className={`btn btn-small account-btn ${a ? 'btn-ghost' : 'btn-primary signin-btn'}`}
+      href={href({ name: 'account' })}
+      aria-label={a ? t('account.title') : t('account.signin')}
+      data-tip={a ? undefined : t('account.cta.tip')}
+    >
       {a?.photo ? <img className="avatar sm" src={a.photo} alt="" referrerPolicy="no-referrer" /> : <Icon name="user" />}
-      <span className="hide-sm">{a ? (a.name?.split(' ')[0] ?? t('account.title')) : t('account.signin')}</span>
+      <span className={a ? 'hide-sm' : ''}>{a ? (a.name?.split(' ')[0] ?? t('account.title')) : t('account.signin')}</span>
     </a>
+  )
+}
+
+const SIGNIN_CTA_HIDDEN = 'ttw.signinCta.hidden'
+
+/** Convite em destaque para entrar, enquanto a pessoa não tem conta. */
+function SignInCta() {
+  const { t } = useI18n()
+  const auth = useAuth()
+  const [hidden, setHidden] = useState(() => !!sessionStorage.getItem(SIGNIN_CTA_HIDDEN))
+  if (!auth.enabled || auth.registered || hidden) return null
+  return (
+    <section className="signin-cta" aria-label={t('account.signin')}>
+      <span className="cta-icon">
+        <Icon name="user" />
+      </span>
+      <div className="cta-text">
+        <strong>{t('account.cta.title')}</strong>
+        <span>{t('account.why')}</span>
+      </div>
+      <a className="btn btn-primary" href={href({ name: 'account' })}>
+        {t('account.cta.button')}
+      </a>
+      <button
+        className="btn btn-icon btn-ghost cta-close"
+        aria-label={t('account.cta.later')}
+        onClick={() => {
+          sessionStorage.setItem(SIGNIN_CTA_HIDDEN, '1')
+          setHidden(true)
+        }}
+      >
+        <Icon name="close" />
+      </button>
+    </section>
   )
 }
 
@@ -341,6 +380,8 @@ export default function Home() {
             </div>
           </section>
         )}
+
+        <SignInCta />
 
         <section className="quick" aria-label={t('home.quick')}>
           <button className="quick-tile primary" onClick={create}>

@@ -1,7 +1,7 @@
 import { TRANSPORTS, type LngLat, type Transport } from './types'
 
 /**
- * "Link mágico": qualquer assistente (Meta AI, ChatGPT, Claude...) monta uma
+ * "Link mágico": qualquer assistente (ChatGPT, Gemini, Claude...) monta uma
  * viagem num link, sem integração nenhuma. Formato (no hash):
  *
  *   #/criar?titulo=Minha%20viagem&p=Lisboa@38.72,-9.14&p=Porto~train&p=Pico%20Paraná^1877~car

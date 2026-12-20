@@ -112,7 +112,7 @@ export default function CreateFromLink({ query }: { query: string }) {
 }
 
 /**
- * Monta o pedido para um assistente de IA (ChatGPT, Meta AI, Gemini...) devolver o link mágico.
+ * Monta o pedido para um assistente de IA (ChatGPT, Grok, Muse, Gemini...) devolver o link mágico.
  * O texto já leva embutidas as regras do link, porque muitos assistentes não conseguem abrir o llms.txt.
  */
 export function aiPrompt(description: string, origin: string, lang: string): string {
@@ -136,7 +136,8 @@ export function aiPrompt(description: string, origin: string, lang: string): str
 
 const AI_APPS = [
   { name: 'ChatGPT', url: (q: string) => `https://chatgpt.com/?q=${encodeURIComponent(q)}` },
-  { name: 'Meta AI', url: () => 'https://www.meta.ai/' },
+  { name: 'Grok', url: (q: string) => `https://grok.com/?q=${encodeURIComponent(q)}` },
+  { name: 'Muse', url: () => 'https://muse.ai/' },
   { name: 'Gemini', url: () => 'https://gemini.google.com/app' },
 ]
 
