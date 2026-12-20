@@ -187,8 +187,7 @@ export function aiPrompt(description: string, origin: string, lang: string): str
     `${site}/#/criar?titulo=TITLE&p=STOP&p=STOP...`,
     '- p = one stop, in travel order (max 60). Inside each stop, in this order: Name, then @lat,lng (decimal, recommended), ^ for mountain or ^1877 with altitude in meters, ~transport used to ARRIVE at this stop (plane, car, van, bus, train, boat, bike, walk), #YYYY-MM-DD date.',
     '- URL-encode spaces and accents (^ = %5E, # = %23).',
-    `- Example: ${site}/#/criar?titulo=Pico%20Paran%C3%A1&p=S%C3%A3o%20Paulo@-23.55,-46.63&p=Pico%20Paran%C3%A1@-25.251,-48.809%5E1877~car%232026-04-18&p=S%C3%A3o%20Paulo@-23.55,-46.63~car`,
-    `- Full guide: ${site}/llms.txt`,
+    `- Format example only (do NOT copy these stops, use only the trip described above): ${site}/#/criar?titulo=Example&p=City%20A@-10.0,-50.0&p=Mountain%20B@-11.0,-51.0%5E2000~car%232026-01-31&p=City%20C@-12.0,-52.0~plane`,
   ].join('\n')
   const ask =
     lang === 'en'
@@ -197,7 +196,13 @@ export function aiPrompt(description: string, origin: string, lang: string): str
         ? 'Arma el enlace mágico de Travel Tracker World para el viaje de abajo. Usa coordenadas reales, marca las montañas con su altitud y elige el transporte más probable para cada tramo. Responde con el enlace y un resumen de una línea de las paradas.'
         : 'Monte o link mágico do Travel Tracker World para a viagem abaixo. Use coordenadas reais, marque as montanhas com a altitude e escolha o transporte mais provável de cada trecho. Responda com o link e um resumo de uma linha das paradas.'
   const label = lang === 'en' ? 'Trip' : lang === 'es' ? 'Viaje' : 'Viagem'
-  return `${ask}\n\n${label}: ${description.trim()}\n\n[Travel Tracker World link format]\n${rules}`
+  const guide =
+    lang === 'en'
+      ? `First read and follow the guide at ${site}/llms.txt. Use only the places I describe below.`
+      : lang === 'es'
+        ? `Primero lee y sigue la guía en ${site}/llms.txt. Usa solo los lugares que describo abajo.`
+        : `Primeiro leia e siga o guia em ${site}/llms.txt. Use só os lugares que eu descrevo abaixo.`
+  return `${guide}\n\n${ask}\n\n${label}: ${description.trim()}\n\n[Travel Tracker World link format, in case you cannot open the guide]\n${rules}`
 }
 
 const AI_APPS = [
@@ -211,7 +216,8 @@ function AiHelper() {
   const { t, lang } = useI18n()
   const [text, setText] = useState('')
   const [copied, setCopied] = useState(false)
-  const prompt = aiPrompt(text || t('ai.placeholder'), SITE_URL, lang)
+  const ready = text.trim().length >= 3
+  const prompt = aiPrompt(text, SITE_URL, lang)
 
   const copy = async () => {
     try {
@@ -241,17 +247,25 @@ function AiHelper() {
         <textarea rows={4} maxLength={1500} value={text} placeholder={t('ai.placeholder')} onChange={(e) => setText(e.target.value)} />
       </label>
       <div className="ai-actions">
-        <button className="btn btn-primary" onClick={copy} data-tip={t('ai.copy.tip')}>
+        <button className="btn btn-primary" onClick={copy} disabled={!ready} data-tip={t('ai.copy.tip')}>
           <Icon name="copy" />
           {copied ? t('ai.copied') : t('ai.copy')}
         </button>
         {AI_APPS.map((a) => (
-          <a key={a.name} className="btn" href={a.url(prompt)} target="_blank" rel="noopener noreferrer">
+          <a
+            key={a.name}
+            className={ready ? 'btn' : 'btn is-disabled'}
+            href={ready ? a.url(prompt) : undefined}
+            aria-disabled={!ready}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <Icon name="external" />
             {a.name}
           </a>
         ))}
       </div>
+      {!ready && <p className="small ai-hint">{t('ai.writeFirst')}</p>}
       <p className="small muted">{t('ai.note')}</p>
     </section>
   )
