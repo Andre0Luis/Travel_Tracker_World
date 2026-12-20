@@ -1,6 +1,7 @@
 import { useI18n } from '../i18n'
 import { href } from '../router'
 import { AdSlot } from './AdSlot'
+import { ShareApp } from './ShareApp'
 
 export const AUTHOR_SITE = 'https://andreluisteixeira.dev'
 
@@ -10,6 +11,7 @@ export function SiteFooter() {
   return (
     <footer className="site-footer">
       <AdSlot />
+      <ShareApp />
       <p className="tagline">Every Second Counts</p>
       <p className="small muted">
         © {new Date().getFullYear()} André Luis Teixeira · Platform Engineer

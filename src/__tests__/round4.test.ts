@@ -140,3 +140,13 @@ describe('criar com IA e limite de mídia', () => {
     expect(galleryHasRoom([ph(1), ph(2), ph(3)])).toBe(false)
   })
 })
+
+import { pickNear } from '../screens/CreateFromLink'
+describe('link mágico: lugar perto da parada anterior', () => {
+  it('prefere a Pedra Furada do Brasil quando a anterior é no Brasil', () => {
+    const spain = { name: 'Pedra Furada', coord: [-8.5, 42.6] as [number, number] }
+    const rj = { name: 'Pedra Furada', coord: [-44.6, -22.4] as [number, number] }
+    expect(pickNear([spain, rj], [-46.8, -23.9])).toBe(rj)
+    expect(pickNear([spain, rj])).toBe(spain)
+  })
+})
