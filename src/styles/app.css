@@ -1758,3 +1758,176 @@ button.link {
   font-size: 13px;
   color: var(--muted);
 }
+
+/* Renomear no card */
+.trip-card .card-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 2px 6px;
+  margin: -2px -6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: text;
+}
+.trip-card .card-title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trip-card .card-title svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  opacity: 0.35;
+}
+.trip-card .card-title:hover,
+.trip-card .card-title:focus-visible {
+  background: var(--sand, #fbf8f3);
+}
+.trip-card .card-title:hover svg {
+  opacity: 0.8;
+}
+.trip-card .card-title-input {
+  width: 100%;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border: 2px solid var(--route);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* Dicas (tooltips) */
+.tooltip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 500;
+  box-shadow: 0 8px 24px rgba(20, 33, 61, 0.28);
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  animation: tip-in 0.12s ease-out;
+}
+.tooltip.below {
+  transform: translate(-50%, 0);
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Caixa de busca com botão Buscar */
+.search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.search-row input {
+  flex: 1;
+  min-width: 0;
+}
+.search-row .btn {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+}
+.search .results button svg {
+  width: 15px;
+  height: 15px;
+  vertical-align: -2px;
+  color: var(--route-strong, #c2410c);
+}
+
+/* Ajuda e como usar */
+.help-intro {
+  margin: 4px 0 16px;
+  font-size: 15px;
+}
+.help-quick {
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  background: linear-gradient(120deg, rgba(255, 193, 69, 0.2), rgba(242, 92, 42, 0.1));
+}
+.help-quick h3,
+.help-faq h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.help ol {
+  margin: 0 0 4px;
+  padding-left: 22px;
+  display: grid;
+  gap: 8px;
+  line-height: 1.45;
+}
+.help-quick .btn {
+  margin-top: 12px;
+}
+.help-toc {
+  margin-bottom: 14px;
+}
+.help-toc .chip {
+  text-decoration: none;
+  color: inherit;
+}
+.help-section {
+  padding: 0;
+  margin-bottom: 10px;
+  overflow: hidden;
+  scroll-margin-top: 80px;
+}
+.help-section summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.help-section summary::-webkit-details-marker {
+  display: none;
+}
+.help-section summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: 20px;
+  color: var(--muted);
+}
+.help-section[open] summary::after {
+  content: '–';
+}
+.help-section summary svg {
+  flex: none;
+  color: var(--route);
+}
+.help-section > ol,
+.help-section > p {
+  padding: 0 18px 16px 40px;
+}
+.help-section > p {
+  padding-left: 18px;
+  margin: 0;
+}
+.help-faq {
+  margin-top: 22px;
+}

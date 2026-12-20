@@ -2,9 +2,119 @@ import type { LngLat, StopKind } from '../model/types'
 
 /**
  * Busca de lugares no Photon (komoot), aberto e baseado no OpenStreetMap.
+ * Se o Photon cair, usa o Nominatim (OpenStreetMap) como reserva.
  * Só o texto digitado (ou a coordenada de uma parada, no reverso) sai do aparelho.
  */
 const PHOTON = 'https://photon.komoot.io'
+const NOMINATIM = 'https://nominatim.openstreetmap.org'
+
+/** Photon fora do ar: evita tentar de novo a cada letra por alguns minutos. */
+let photonDownUntil = 0
+export const photonDown = () => Date.now() < photonDownUntil
+
+export class SearchNeedsSubmit extends Error {
+  constructor() {
+    super('search needs submit')
+    this.name = 'SearchNeedsSubmit'
+  }
+}
+
+async function photonFetch(url: URL, signal?: AbortSignal): Promise<Response> {
+  const timeout = AbortSignal.timeout(6000)
+  const sig = signal ? AbortSignal.any([signal, timeout]) : timeout
+  try {
+    const res = await fetch(url, { signal: sig })
+    if (res.status >= 500) throw new Error(`photon ${res.status}`)
+    return res
+  } catch (e) {
+    if (signal?.aborted) throw e
+    photonDownUntil = Date.now() + 5 * 60_000
+    throw e
+  }
+}
+
+// O Nominatim pede no máximo 1 pedido por segundo e nada de autocompletar:
+// os pedidos entram numa fila, e a caixa de busca só usa ao apertar Enter.
+let nominatimQueue: Promise<unknown> = Promise.resolve()
+function nominatimFetch(url: URL, signal?: AbortSignal): Promise<Response> {
+  const run = nominatimQueue.then(async () => {
+    signal?.throwIfAborted()
+    const res = await fetch(url, { signal, headers: { Accept: 'application/json' } })
+    await new Promise((r) => setTimeout(r, 1100))
+    return res
+  })
+  nominatimQueue = run.catch(() => undefined)
+  return run
+}
+
+interface NominatimItem {
+  lat: string
+  lon: string
+  name?: string
+  category?: string
+  type?: string
+  addresstype?: string
+  address?: Record<string, string | undefined>
+}
+
+const NOMINATIM_AREAS = new Set(['city', 'town', 'village', 'hamlet', 'municipality', 'suburb', 'county', 'state', 'region', 'country', 'island', 'province'])
+
+function fromNominatim(x: NominatimItem): Place | null {
+  const a = x.address ?? {}
+  const name = x.name || a.city || a.town || a.village || a.municipality || a.county || a.state
+  if (!name) return null
+  const mountain = x.category === 'natural' && !!x.type && MOUNTAIN_VALUES.has(x.type)
+  if (!mountain && !NOMINATIM_AREAS.has(x.addresstype ?? '')) return null
+  const parts = [a.state, a.country].filter((p): p is string => !!p && p !== name)
+  const lng = Number(x.lon)
+  const lat = Number(x.lat)
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null
+  return { name, detail: parts.join(', ') || undefined, coord: [lng, lat], kind: mountain ? 'mountain' : undefined }
+}
+
+async function nominatimSearch(q: string, locale: string, signal?: AbortSignal): Promise<Place[]> {
+  const url = new URL(NOMINATIM + '/search')
+  url.searchParams.set('q', q)
+  url.searchParams.set('format', 'jsonv2')
+  url.searchParams.set('addressdetails', '1')
+  url.searchParams.set('limit', '10')
+  url.searchParams.set('accept-language', locale)
+  const res = await nominatimFetch(url, signal)
+  if (!res.ok) throw new Error(`nominatim ${res.status}`)
+  const items = (await res.json()) as NominatimItem[]
+  return dedupe(items.map(fromNominatim))
+}
+
+async function nominatimReverse(coord: LngLat, locale: string, signal?: AbortSignal): Promise<Place | null> {
+  const url = new URL(NOMINATIM + '/reverse')
+  url.searchParams.set('lon', String(coord[0]))
+  url.searchParams.set('lat', String(coord[1]))
+  url.searchParams.set('format', 'jsonv2')
+  url.searchParams.set('zoom', '10')
+  url.searchParams.set('addressdetails', '1')
+  url.searchParams.set('accept-language', locale)
+  const res = await nominatimFetch(url, signal)
+  if (!res.ok) throw new Error(`nominatim ${res.status}`)
+  const x = (await res.json()) as NominatimItem
+  const a = x.address ?? {}
+  const name = a.city || a.town || a.village || a.municipality || a.county || x.name
+  if (!name) return null
+  const parts = [a.state, a.country].filter((p): p is string => !!p && p !== name)
+  return { name, detail: parts.join(', ') || undefined, coord }
+}
+
+function dedupe(list: (Place | null)[]): Place[] {
+  const seen = new Set<string>()
+  const out: Place[] = []
+  for (const p of list) {
+    if (!p) continue
+    const key = p.name + '|' + (p.detail ?? '')
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(p)
+  }
+  return out
+}
 
 export interface Place {
   name: string
@@ -47,7 +157,11 @@ function toPlace(f: PhotonFeature): Place | null {
 
 const COORD_RE = /^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/
 
-export async function searchPlaces(q: string, locale: string, signal?: AbortSignal): Promise<Place[]> {
+/**
+ * Busca lugares. Com `typing: true` (enquanto a pessoa digita) não usa a reserva:
+ * se o Photon estiver fora, lança SearchNeedsSubmit para a caixa pedir um Enter.
+ */
+export async function searchPlaces(q: string, locale: string, signal?: AbortSignal, opts: { typing?: boolean } = {}): Promise<Place[]> {
   const m = COORD_RE.exec(q)
   if (m) {
     // Coordenadas digitadas ("lat, lng") funcionam mesmo sem busca.
@@ -58,37 +172,55 @@ export async function searchPlaces(q: string, locale: string, signal?: AbortSign
       return [named ?? { name: `${lat.toFixed(3)}, ${lng.toFixed(3)}`, coord: [lng, lat] }]
     }
   }
+  if (!photonDown()) {
+    try {
+      return await photonSearch(q, locale, signal)
+    } catch (e) {
+      if (signal?.aborted) throw e
+    }
+  }
+  if (opts.typing) throw new SearchNeedsSubmit()
+  return nominatimSearch(q, locale, signal)
+}
+
+async function photonSearch(q: string, locale: string, signal?: AbortSignal): Promise<Place[]> {
   const url = new URL(PHOTON + '/api/')
   url.searchParams.set('q', q)
   url.searchParams.set('limit', '8')
   url.searchParams.set('lang', photonLang(locale))
   for (const l of ['city', 'locality', 'district', 'county', 'state', 'country', 'other']) url.searchParams.append('layer', l)
-  const res = await fetch(url, { signal })
+  const res = await photonFetch(url, signal)
   if (!res.ok) throw new Error(`search ${res.status}`)
   const json = (await res.json()) as { features: PhotonFeature[] }
-  const seen = new Set<string>()
-  const out: Place[] = []
-  for (const f of json.features) {
-    // Da camada "other" só interessam montanhas (não lojas, ruas e afins).
-    const isArea = ['city', 'locality', 'district', 'county', 'state', 'country'].includes(f.properties.type ?? '')
-    const p = toPlace(f)
-    if (!p || (!isArea && p.kind !== 'mountain')) continue
-    const key = p.name + '|' + (p.detail ?? '')
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push(p)
-  }
-  return out
+  return dedupe(
+    json.features.map((f) => {
+      // Da camada "other" só interessam montanhas (não lojas, ruas e afins).
+      const isArea = ['city', 'locality', 'district', 'county', 'state', 'country'].includes(f.properties.type ?? '')
+      const p = toPlace(f)
+      return p && (isArea || p.kind === 'mountain') ? p : null
+    }),
+  )
 }
 
 export async function reversePlace(coord: LngLat, locale: string, signal?: AbortSignal): Promise<Place | null> {
+  if (!photonDown()) {
+    try {
+      return await photonReverse(coord, locale, signal)
+    } catch (e) {
+      if (signal?.aborted) throw e
+    }
+  }
+  return nominatimReverse(coord, locale, signal)
+}
+
+async function photonReverse(coord: LngLat, locale: string, signal?: AbortSignal): Promise<Place | null> {
   const url = new URL(PHOTON + '/reverse')
   url.searchParams.set('lon', String(coord[0]))
   url.searchParams.set('lat', String(coord[1]))
   url.searchParams.set('lang', photonLang(locale))
   url.searchParams.set('limit', '1')
   for (const l of ['city', 'locality', 'district', 'county']) url.searchParams.append('layer', l)
-  const res = await fetch(url, { signal })
+  const res = await photonFetch(url, signal)
   if (!res.ok) throw new Error(`reverse ${res.status}`)
   const json = (await res.json()) as { features: PhotonFeature[] }
   const f = json.features[0]

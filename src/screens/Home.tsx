@@ -39,6 +39,51 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
+/** Nome da viagem no card: toque para renomear ali mesmo. Enter salva, Esc cancela. */
+function CardTitle({ trip, onSave }: { trip: Trip; onSave: (title: string) => void }) {
+  const { t } = useI18n()
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(trip.title)
+  const done = useRef(false)
+  const start = () => {
+    setValue(trip.title)
+    done.current = false
+    setEditing(true)
+  }
+  const finish = (save: boolean) => {
+    if (done.current) return
+    done.current = true
+    setEditing(false)
+    const v = value.trim().slice(0, 120)
+    if (save && v && v !== trip.title) onSave(v)
+  }
+  if (editing)
+    return (
+      <input
+        className="card-title-input"
+        value={value}
+        maxLength={120}
+        autoFocus
+        aria-label={t('home.rename')}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={() => finish(true)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') finish(true)
+          else if (e.key === 'Escape') finish(false)
+        }}
+      />
+    )
+  return (
+    <h3>
+      <button type="button" className="card-title" onClick={start} data-tip={t('home.rename')}>
+        <span>{trip.title}</span>
+        <Icon name="edit" />
+      </button>
+    </h3>
+  )
+}
+
 function AccountButton() {
   const { t } = useI18n()
   const auth = useAuth()
@@ -255,6 +300,10 @@ export default function Home() {
       <header className="topbar">
         <Logo />
         <span className="spacer" />
+        <a className="btn btn-small btn-ghost" href={href({ name: 'help' })} aria-label={t('footer.help')} data-tip={t('footer.help')}>
+          <Icon name="info" />
+          <span className="hide-sm">{t('home.help')}</span>
+        </a>
         <AccountButton />
         <LangSelect />
       </header>
@@ -301,7 +350,7 @@ export default function Home() {
             <span className="qt">{t('home.new')}</span>
             <span className="qd">{t('home.new.desc')}</span>
           </button>
-          <a className="quick-tile" href={href({ name: 'import' })}>
+          <a className="quick-tile" href={href({ name: 'import' })} data-tip={t('tip.import')}>
             <span className="qi">
               <Icon name="upload" />
             </span>
@@ -349,7 +398,7 @@ export default function Home() {
         )}
 
         {next && (
-          <a className="countdown card" href={href({ name: 'editor', id: next.trip.id })}>
+          <a className="countdown card" href={href({ name: 'editor', id: next.trip.id })} data-tip={t('tip.countdown')}>
             <span className="cd-num">{next.days === 0 ? '🎒' : next.days}</span>
             <span className="cd-text">
               <strong>
@@ -379,10 +428,10 @@ export default function Home() {
 
         {trips && trips.length > 0 && (
           <nav className="explore" aria-label={t('home.explore')}>
-            <a className="chip" href={href({ name: 'worldmap' })}>
+            <a className="chip" href={href({ name: 'worldmap' })} data-tip={t('tip.worldmap')}>
               <Icon name="globe" /> {t('worldmap.title')}
             </a>
-            <a className="chip" href={href({ name: 'peaks' })}>
+            <a className="chip" href={href({ name: 'peaks' })} data-tip={t('tip.peaks')}>
               <Icon name="mountain" /> {t('peaks.title')}
             </a>
             <InstallButton />
@@ -397,7 +446,7 @@ export default function Home() {
             </label>
             <div className="chip-row">
               {(['all', 'mountain', 'google'] as const).map((f) => (
-                <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)} data-tip={t(`tip.filter.${f}`)}>
                   {f === 'mountain' && <Icon name="mountain" />} {t(`home.filter.${f}`)}
                 </button>
               ))}
@@ -419,11 +468,17 @@ export default function Home() {
           <section className="trip-grid">
             {visible.map((trip) => (
               <article key={trip.id} className="card trip-card">
-                <a className="thumb" href={href({ name: 'editor', id: trip.id })} aria-label={trip.title}>
+                <a className="thumb" href={href({ name: 'editor', id: trip.id })} aria-label={trip.title} data-tip={t('tip.thumb')}>
                   <TripThumb trip={trip} />
                 </a>
                 <div className="body">
-                  <h3>{trip.title}</h3>
+                  <CardTitle
+                    trip={trip}
+                    onSave={async (title) => {
+                      await saveTrip({ ...trip, title, updatedAt: Date.now() })
+                      refresh()
+                    }}
+                  />
                   <span className="muted small">
                     {trip.stops.length === 1 ? t('home.stops.one') : t('home.stops', { n: trip.stops.length })}
                     {dates(trip) ? ` · ${dates(trip)}` : ''}
@@ -472,10 +527,10 @@ export default function Home() {
 
         <div className="footer-tools">
           <span className="muted small privacy">{t('home.privacy')}</span>
-          <button className="btn btn-small" onClick={async () => download(await exportBackup(), `travel-tracker-world-backup-${new Date().toISOString().slice(0, 10)}.json`)}>
+          <button className="btn btn-small" data-tip={t('tip.backup.export')} onClick={async () => download(await exportBackup(), `travel-tracker-world-backup-${new Date().toISOString().slice(0, 10)}.json`)}>
             <Icon name="download" /> {t('home.backup.export')}
           </button>
-          <button className="btn btn-small" onClick={() => fileRef.current?.click()}>
+          <button className="btn btn-small" data-tip={t('tip.backup.import')} onClick={() => fileRef.current?.click()}>
             <Icon name="upload" /> {t('home.backup.import')}
           </button>
           <input

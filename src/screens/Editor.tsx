@@ -6,7 +6,7 @@ import { go, href } from '../router'
 import { distanceKm } from '../geo/geo'
 import { roadProfile, routeKey } from '../geo/roads'
 import { useRoadRoutes } from '../geo/useRoadRoutes'
-import { elevationOf, searchPlaces, type Place } from '../geo/search'
+import { elevationOf, photonDown, searchPlaces, SearchNeedsSubmit, type Place } from '../geo/search'
 import { EditorMap, curvedLeg } from '../components/EditorMap'
 import { Icon, TransportIcon } from '../components/Icons'
 import { ingestMedia } from '../storage/mediaIngest'
@@ -27,22 +27,34 @@ function SearchBox({ onPick }: { onPick: (p: Place) => void }) {
   const { t, locale } = useI18n()
   const [q, setQ] = useState('')
   const dq = useDebounced(q.trim(), 350)
-  const [state, setState] = useState<{ q: string; results?: Place[]; error?: boolean }>({ q: '' })
+  const [state, setState] = useState<{ q: string; results?: Place[]; error?: boolean; submit?: boolean; loading?: boolean }>({ q: '' })
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
     if (dq.length < 2) return
     const ctrl = new AbortController()
-    searchPlaces(dq, locale, ctrl.signal)
+    searchPlaces(dq, locale, ctrl.signal, { typing: true })
       .then((results) => setState({ q: dq, results }))
       .catch((e) => {
-        if ((e as Error).name !== 'AbortError') setState({ q: dq, error: true })
+        if ((e as Error).name === 'AbortError') return
+        setState({ q: dq, ...(e instanceof SearchNeedsSubmit ? { submit: true } : { error: true }) })
       })
     return () => ctrl.abort()
   }, [dq, locale])
 
+  // Busca de reserva (quando o serviço principal está fora): só ao apertar Enter ou Buscar.
+  const submit = () => {
+    const text = q.trim()
+    if (text.length < 2) return
+    setOpen(true)
+    setState({ q: text, loading: true })
+    searchPlaces(text, locale)
+      .then((results) => setState({ q: text, results }))
+      .catch(() => setState({ q: text, error: true }))
+  }
+
   // Só mostra resultados do texto que está na caixa (nunca os de uma busca anterior).
-  const current = state.q === dq && dq === q.trim() && dq.length >= 2 ? state : undefined
+  const current = state.q === q.trim() && q.trim().length >= 2 ? state : undefined
   const pick = (p: Place) => {
     onPick(p)
     setQ('')
@@ -51,35 +63,48 @@ function SearchBox({ onPick }: { onPick: (p: Place) => void }) {
 
   return (
     <div className="search">
-      <input
-        type="search"
-        value={q}
-        placeholder={t('editor.search.placeholder')}
-        aria-label={t('editor.search.placeholder')}
-        onChange={(e) => {
-          setQ(e.target.value)
-          setOpen(true)
-        }}
-        onFocus={() => setOpen(true)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && current?.results?.[0]) pick(current.results[0])
-          if (e.key === 'Escape') setOpen(false)
-        }}
-      />
+      <div className="search-row">
+        <input
+          type="search"
+          value={q}
+          placeholder={t('editor.search.placeholder')}
+          aria-label={t('editor.search.placeholder')}
+          enterKeyHint="search"
+          onChange={(e) => {
+            setQ(e.target.value)
+            setOpen(true)
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              if (current?.results?.[0]) pick(current.results[0])
+              else submit()
+            }
+            if (e.key === 'Escape') setOpen(false)
+          }}
+        />
+        <button type="button" className="btn btn-small" onClick={submit} disabled={q.trim().length < 2} data-tip={t('tip.search')}>
+          {t('editor.search.go')}
+        </button>
+      </div>
       {open && current && (
         <ul className="results card" role="listbox">
+          {current.loading && <li className="msg">{t('editor.search.loading')}</li>}
+          {current.submit && <li className="msg">{t('editor.search.submit')}</li>}
           {current.error && <li className="msg">{t('editor.search.error')}</li>}
           {current.results?.length === 0 && <li className="msg">{t('editor.search.none')}</li>}
           {current.results?.map((p, i) => (
             <li key={i}>
               <button type="button" onClick={() => pick(p)}>
-                {p.name}
+                {p.kind === 'mountain' && <Icon name="mountain" />} {p.name}
                 {p.detail && <span className="detail">{p.detail}</span>}
               </button>
             </li>
           ))}
         </ul>
       )}
+      {open && !current && q.trim().length >= 2 && photonDown() && <p className="hint">{t('editor.search.submit')}</p>}
     </div>
   )
 }
@@ -270,6 +295,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
           <div className="stop-tools">
             <button
               className="chip"
+              data-tip={t('tip.tools.sortDate')}
               disabled={trip.stops.filter((s) => s.date).length < 2}
               onClick={() =>
                 update((tr) => {
@@ -286,6 +312,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
             </button>
             <button
               className="chip"
+              data-tip={t('tip.tools.reverse')}
               onClick={() =>
                 update((tr) => {
                   const stops = [...tr.stops].reverse()
@@ -346,12 +373,13 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                 <div className="meta">
                   <label className="small">
                     <span className="sr-only">{t('editor.stop.date')}</span>
-                    <input type="date" value={s.date ?? ''} onChange={(e) => patchStop(i, { date: e.target.value || undefined })} />
+                    <input type="date" data-tip={t('tip.stop.date')} value={s.date ?? ''} onChange={(e) => patchStop(i, { date: e.target.value || undefined })} />
                   </label>
                   <button
                     type="button"
                     className="chip"
                     aria-pressed={s.kind === 'mountain'}
+                    data-tip={t('tip.stop.mountain')}
                     onClick={() => toggleMountain(i)}
                   >
                     <Icon name="mountain" /> {t('editor.stop.mountain')}
@@ -366,6 +394,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                         value={s.altitude ?? ''}
                         placeholder="—"
                         aria-label={t('editor.stop.altitude')}
+                        data-tip={t('tip.stop.altitude')}
                         onChange={(e) => {
                           const n = e.target.valueAsNumber
                           patchStop(i, { altitude: Number.isFinite(n) ? Math.max(-500, Math.min(9000, Math.round(n))) : undefined })
@@ -378,7 +407,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                     <span className="sr-only">{t('editor.stop.pause')}</span>
                     <select
                       value={s.pause ?? ''}
-                      title={t('editor.stop.pause')}
+                      data-tip={t('tip.stop.pause')}
                       onChange={(e) => patchStop(i, { pause: (e.target.value || undefined) as StopPause | undefined })}
                     >
                       <option value="short">{t('editor.stop.pause.short')}</option>
@@ -394,6 +423,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                   value={s.note ?? ''}
                   placeholder={t('editor.stop.note')}
                   aria-label={t('editor.stop.note')}
+                  data-tip={t('tip.stop.note')}
                   onChange={(e) => patchStop(i, { note: e.target.value || undefined })}
                 />
                 <div className="gallery">
@@ -404,6 +434,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                     <button
                       type="button"
                       className={`media-add${galleryOf(s).length ? '' : ' wide'}`}
+                      data-tip={t('tip.stop.media')}
                       onClick={() => {
                         mediaTarget.current = i
                         fileRef.current?.click()
@@ -420,7 +451,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                   <TransportIcon t={trip.legs[i]?.transport ?? 'plane'} />
                   <label>
                     <span className="sr-only">{t('editor.leg.transport')}</span>
-                    <select value={trip.legs[i]?.transport ?? 'plane'} onChange={(e) => setTransport(i, e.target.value as Transport)}>
+                    <select data-tip={t('tip.leg.transport')} value={trip.legs[i]?.transport ?? 'plane'} onChange={(e) => setTransport(i, e.target.value as Transport)}>
                       {TRANSPORTS.map((tr) => (
                         <option key={tr} value={tr}>
                           {t(`transport.${tr}`)}
@@ -438,7 +469,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                         type="button"
                         className={'chip road' + (on ? ' on' : '')}
                         aria-pressed={on}
-                        title={on && st === 'fail' ? t('editor.leg.road.fail') : undefined}
+                        data-tip={on && st === 'fail' ? t('editor.leg.road.fail') : t('tip.leg.road')}
                         onClick={() => update((tr) => ({ ...tr, legs: tr.legs.map((l, j) => (j === i ? { ...l, straight: on ? true : undefined } : l)) }))}
                       >
                         <Icon name="route" />
@@ -454,7 +485,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                         type="button"
                         className={'chip road' + (curved ? ' on' : '')}
                         aria-pressed={curved}
-                        title={t('editor.leg.curve.hint')}
+                        data-tip={t('editor.leg.curve.hint')}
                         onClick={() => setBend(i, curved ? 0 : undefined)}
                       >
                         <Icon name="route" />
@@ -462,7 +493,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                       </button>
                     )
                   })()}
-                  <span className="km">
+                  <span className="km" data-tip={t('tip.leg.km')}>
                     {Math.round(
                       !trip.legs[i]?.straight && trip.legs[i]?.route?.km && roadProfile(trip.legs[i].transport)
                         ? trip.legs[i].route!.km!
@@ -489,7 +520,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
           }}
         />
       </section>
-      <button className="btn btn-primary fab" disabled={!canPreview} onClick={() => go({ name: 'editor', id, sheet: 'preview' })}>
+      <button className="btn btn-primary fab" data-tip={t('tip.preview')} disabled={!canPreview} onClick={() => go({ name: 'editor', id, sheet: 'preview' })}>
         <Icon name="play" /> {t('editor.preview')}
       </button>
       {toast && <div className="toast">{toast}</div>}
