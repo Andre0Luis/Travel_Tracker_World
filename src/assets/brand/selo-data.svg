@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 72" width="320" height="72" role="img" aria-label="Selo de data"><title>Selo de data</title><rect width="320" height="72" rx="36" fill="#FFC145"/><g transform="translate(26 18) scale(1.5)" fill="none" stroke="#14213D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 2v3" />
+  <path d="M17 15.5v1.7l1 .625" />
+  <path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" />
+  <path d="M3 9h9.873" />
+  <path d="M8 2v3" />
+  <circle cx="17" cy="17" r="5" />
+</g><text x="76" y="47" font-family="Sora, sans-serif" font-weight="700" font-size="30" fill="#14213D">12 JAN 2026</text></svg>
