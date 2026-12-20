@@ -193,6 +193,49 @@ export default function Home() {
     return { trips: trips.length, stops, peaks: peaks.size, km }
   }, [trips])
 
+  // Busca, filtro e ordem da lista.
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<'all' | 'mountain' | 'google'>('all')
+  const [sort, setSort] = useState<'recent' | 'date' | 'name' | 'km'>('recent')
+  const visible = useMemo(() => {
+    if (!trips) return trips
+    const q = query
+      .trim()
+      .toLocaleLowerCase(locale)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+    const plain = (s: string) => s.toLocaleLowerCase(locale).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    const firstDate = (tr: Trip) => tr.stops.map((s) => s.date).filter(Boolean).sort()[0] ?? ''
+    const out = trips.filter((tr) => {
+      if (filter === 'mountain' && !tr.stops.some((s) => s.kind === 'mountain')) return false
+      if (filter === 'google' && tr.source !== 'google') return false
+      if (!q) return true
+      return plain(tr.title).includes(q) || tr.stops.some((s) => plain(s.name + ' ' + (s.detail ?? '')).includes(q))
+    })
+    if (sort === 'name') out.sort((a, b) => a.title.localeCompare(b.title, locale))
+    else if (sort === 'km') out.sort((a, b) => tripKm(b) - tripKm(a))
+    else if (sort === 'date') out.sort((a, b) => firstDate(b).localeCompare(firstDate(a)))
+    return out
+  }, [trips, query, filter, sort, locale])
+
+  // Contagem regressiva: a próxima parada com data no futuro.
+  const next = useMemo(() => {
+    if (!trips) return null
+    const today = new Date()
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+    let best: { trip: Trip; name: string; date: string } | null = null
+    for (const tr of trips)
+      for (const s of tr.stops) if (s.date && s.date >= iso && (!best || s.date < best.date)) best = { trip: tr, name: s.name, date: s.date }
+    if (!best) return null
+    const days = Math.round((Date.parse(best.date + 'T00:00:00') - Date.parse(iso + 'T00:00:00')) / 86400000)
+    return { ...best, days }
+  }, [trips])
+
+  const gpx = async (trip: Trip) => {
+    const { tripToGpx, gpxFileName } = await import('../export/gpx')
+    download(new Blob([tripToGpx(trip)], { type: 'application/gpx+xml' }), gpxFileName(trip))
+  }
+
   const first = auth.registered ? auth.account?.name?.split(' ')[0] : undefined
   const hour = new Date().getHours()
   const hello = t(hour < 12 ? 'home.hello.morning' : hour < 18 ? 'home.hello.afternoon' : 'home.hello.evening')
@@ -305,6 +348,24 @@ export default function Home() {
           </section>
         )}
 
+        {next && (
+          <a className="countdown card" href={href({ name: 'editor', id: next.trip.id })}>
+            <span className="cd-num">{next.days === 0 ? '🎒' : next.days}</span>
+            <span className="cd-text">
+              <strong>
+                {next.days === 0
+                  ? t('home.countdown.today', { place: next.name })
+                  : next.days === 1
+                    ? t('home.countdown.one', { place: next.name })
+                    : t('home.countdown', { n: next.days, place: next.name })}
+              </strong>
+              <span className="muted small">
+                {next.trip.title} · {formatDate(next.date, locale)}
+              </span>
+            </span>
+          </a>
+        )}
+
         {trips && trips.length === 0 && (
           <section className="empty card">
             <Symbol />
@@ -328,9 +389,35 @@ export default function Home() {
           </nav>
         )}
         {trips && trips.length > 0 && <h2 className="section-title">{t('home.list')}</h2>}
-        {trips && trips.length > 0 && (
+        {trips && trips.length > 3 && (
+          <div className="list-tools">
+            <label className="search">
+              <span className="sr-only">{t('home.search')}</span>
+              <input type="search" value={query} placeholder={t('home.search')} onChange={(e) => setQuery(e.target.value)} />
+            </label>
+            <div className="chip-row">
+              {(['all', 'mountain', 'google'] as const).map((f) => (
+                <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {f === 'mountain' && <Icon name="mountain" />} {t(`home.filter.${f}`)}
+                </button>
+              ))}
+              <label>
+                <span className="sr-only">{t('home.sort')}</span>
+                <select className="sort" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+                  {(['recent', 'date', 'name', 'km'] as const).map((k) => (
+                    <option key={k} value={k}>
+                      {t(`home.sort.${k}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+        )}
+        {visible && trips && trips.length > 0 && visible.length === 0 && <p className="muted">{t('home.search.none')}</p>}
+        {visible && visible.length > 0 && (
           <section className="trip-grid">
-            {trips.map((trip) => (
+            {visible.map((trip) => (
               <article key={trip.id} className="card trip-card">
                 <a className="thumb" href={href({ name: 'editor', id: trip.id })} aria-label={trip.title}>
                   <TripThumb trip={trip} />
@@ -367,6 +454,11 @@ export default function Home() {
                     <button className="btn btn-small btn-ghost" onClick={() => poster(trip)} aria-label={t('home.poster')} title={t('home.poster')}>
                       <Icon name="image" />
                     </button>
+                    {trip.stops.length > 1 && (
+                      <button className="btn btn-small btn-ghost" onClick={() => gpx(trip)} aria-label={t('home.gpx')} title={t('home.gpx')}>
+                        <Icon name="route" />
+                      </button>
+                    )}
                     <span className="spacer" style={{ flex: 1 }} />
                     <button className="btn btn-small btn-ghost btn-danger btn-icon" onClick={() => remove(trip)} aria-label={t('home.delete')} title={t('home.delete')}>
                       <Icon name="trash" />

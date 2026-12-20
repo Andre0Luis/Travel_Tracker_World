@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import { bendFromHandle, bendHandle, defaultBend, legPath } from '../geo/geo'
+import { tripToGpx, gpxFileName } from '../export/gpx'
+import { wrapText } from '../anim/overlay'
+import { sanitizeTrip } from '../model/sanitize'
+import { demoTrip } from '../model/demo'
+import type { LngLat } from '../model/types'
+
+const sp: LngLat = [-46.63, -23.55]
+const rio: LngLat = [-43.2, -22.9]
+
+describe('curvatura', () => {
+  it('avião tem curva leve por padrão e reta com bend 0', () => {
+    const curved = legPath(sp, rio, 'plane')
+    const straight = legPath(sp, rio, 'plane', { transport: 'plane', bend: 0 })
+    const mid = (p: LngLat[]) => p[Math.floor(p.length / 2)]
+    expect(defaultBend('plane')).toBeGreaterThan(0)
+    expect(Math.abs(mid(curved)[1] - mid(straight)[1]) + Math.abs(mid(curved)[0] - mid(straight)[0])).toBeGreaterThan(0.1)
+  })
+  it('alça arrastada vira a mesma curvatura', () => {
+    for (const bend of [0.3, -0.2, 0.5]) {
+      for (const t of ['plane', 'boat'] as const) {
+        const h = bendHandle(sp, rio, t, { transport: t, bend })
+        expect(bendFromHandle(sp, rio, t, h)).toBeCloseTo(bend, 2)
+      }
+    }
+  })
+  it('perto do meio vira reta', () => {
+    const h = bendHandle(sp, rio, 'boat', { transport: 'boat', bend: 0.01 })
+    expect(bendFromHandle(sp, rio, 'boat', h)).toBe(0)
+  })
+})
+
+describe('GPX', () => {
+  it('gera waypoints e segmentos, com texto escapado', () => {
+    const tr = demoTrip('Montanhas & <Guatemala>')
+    const g = tripToGpx(tr)
+    expect(g).toContain('<gpx version="1.1"')
+    expect(g).toContain('Montanhas &amp; &lt;Guatemala&gt;')
+    expect((g.match(/<wpt /g) || []).length).toBe(tr.stops.length)
+    expect((g.match(/<trkseg>/g) || []).length).toBe(tr.stops.length - 1)
+    expect(g).toContain('<sym>Summit</sym>')
+    expect(gpxFileName(tr)).toBe('montanhas-guatemala.gpx')
+  })
+})
+
+describe('legenda e pausa', () => {
+  it('quebra em até duas linhas com reticências', () => {
+    const lines = wrapText((s) => s.length * 10, 'uma legenda bem comprida que não cabe numa linha só de jeito nenhum', 200)
+    expect(lines.length).toBe(2)
+    expect(lines[1].endsWith('…')).toBe(true)
+  })
+  it('sanitize guarda nota, pausa e curvatura válidas', () => {
+    const tr = sanitizeTrip({
+      id: 'x1',
+      title: 't',
+      stops: [
+        { id: 'a', name: 'A', coord: [0, 0], note: '  cume às 6h  ', pause: 'long' },
+        { id: 'b', name: 'B', coord: [1, 1], pause: 'eterna', note: 'x'.repeat(500) },
+      ],
+      legs: [{ transport: 'boat', bend: 0.3 }],
+      style: { map: 'satellite' },
+    })!
+    expect(tr.stops[0].note).toBe('cume às 6h')
+    expect(tr.stops[0].pause).toBe('long')
+    expect(tr.stops[1].pause).toBeUndefined()
+    expect(tr.stops[1].note!.length).toBe(90)
+    expect(tr.legs[0].bend).toBe(0.3)
+    expect(tr.style.map).toBe('satellite')
+    const bad = sanitizeTrip({ id: 'x2', title: 't', stops: [], legs: [{ transport: 'boat', bend: 9 }] })!
+    expect(bad.legs[0]?.bend).toBeUndefined()
+  })
+})

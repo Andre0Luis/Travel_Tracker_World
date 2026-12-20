@@ -141,9 +141,13 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
   const rawSlides = trip.stops.map(slidesOf)
   const holdOf = (i: number) => {
     const sl = rawSlides[i]
-    if (sl.length) return sl[sl.length - 1].end + 0.45
-    if (relief && trip.stops[i].kind === 'mountain') return HOLD_PEAK / Math.sqrt(speed)
-    return i === 0 ? INTRO / speed : HOLD / Math.sqrt(speed)
+    const pause = trip.stops[i].pause
+    // Legenda pede um pouco mais de tempo para dar para ler.
+    const noteExtra = trip.stops[i].note ? 0.8 : 0
+    if (sl.length) return sl[sl.length - 1].end + 0.45 + (pause === 'long' ? 1.5 : 0) + noteExtra * 0.5
+    const k = pause === 'short' ? 0.5 : pause === 'long' ? 2 : 1
+    if (relief && trip.stops[i].kind === 'mountain') return (HOLD_PEAK * k) / Math.sqrt(speed) + noteExtra
+    return i === 0 ? (INTRO * k) / speed + noteExtra : (HOLD * k) / Math.sqrt(speed) + noteExtra
   }
   // Durações brutas, depois escaladas pela velocidade e pelo limite de 60 s.
   const travel = legs.map((l) => travelSeconds(l.km) / speed)

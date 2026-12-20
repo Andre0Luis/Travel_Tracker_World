@@ -1,13 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
-import { galleryOf, MAX_MEDIA_PER_STOP, newId, normalizeLegs, TRANSPORTS, type Stop, type StopMedia, type Transport, type Trip } from '../model/types'
+import { galleryOf, MAX_MEDIA_PER_STOP, MAX_NOTE, newId, normalizeLegs, TRANSPORTS, type Stop, type StopMedia, type StopPause, type Transport, type Trip } from '../model/types'
 import { deleteBlob, getBlob, getTrip, saveTrip } from '../storage/db'
 import { go, href } from '../router'
 import { distanceKm } from '../geo/geo'
 import { roadProfile, routeKey } from '../geo/roads'
 import { useRoadRoutes } from '../geo/useRoadRoutes'
 import { elevationOf, searchPlaces, type Place } from '../geo/search'
-import { EditorMap } from '../components/EditorMap'
+import { EditorMap, curvedLeg } from '../components/EditorMap'
 import { Icon, TransportIcon } from '../components/Icons'
 import { ingestMedia } from '../storage/mediaIngest'
 
@@ -199,6 +199,16 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
   const setTransport = (i: number, transport: Transport) =>
     update((tr) => ({ ...tr, legs: tr.legs.map((l, j) => (j === i ? { ...l, transport } : l)) }))
 
+  const setBend = (i: number, bend: number | undefined) =>
+    update((tr) => ({
+      ...tr,
+      legs: tr.legs.map((l, j) => {
+        if (j !== i) return l
+        const { bend: _old, ...rest } = l
+        return bend === undefined ? rest : { ...rest, bend }
+      }),
+    }))
+
   const onMediaFiles = async (files: File[]) => {
     const i = mediaTarget.current
     if (i < 0) return
@@ -250,7 +260,8 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
         />
       </header>
       <div className="map">
-        <EditorMap trip={trip} />
+        <EditorMap trip={trip} onBend={setBend} />
+        {trip.legs.some((_, i) => curvedLeg(trip, i)) && trip.stops.length > 1 && <p className="hint map-hint">{t('editor.leg.curve.hint')}</p>}
       </div>
       <section className="panel">
         <SearchBox onPick={addPlace} />
@@ -278,7 +289,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
               onClick={() =>
                 update((tr) => {
                   const stops = [...tr.stops].reverse()
-                  const legs = [...tr.legs].reverse().map((l) => ({ transport: l.transport, straight: l.straight }))
+                  const legs = [...tr.legs].reverse().map((l) => ({ transport: l.transport, straight: l.straight, ...(l.bend !== undefined ? { bend: -l.bend } : {}) }))
                   return { ...tr, stops, legs: normalizeLegs(stops, legs) }
                 })
               }
@@ -363,7 +374,28 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                       <span className="muted">m</span>
                     </label>
                   )}
+                  <label className="small pause">
+                    <span className="sr-only">{t('editor.stop.pause')}</span>
+                    <select
+                      value={s.pause ?? ''}
+                      title={t('editor.stop.pause')}
+                      onChange={(e) => patchStop(i, { pause: (e.target.value || undefined) as StopPause | undefined })}
+                    >
+                      <option value="short">{t('editor.stop.pause.short')}</option>
+                      <option value="">{t('editor.stop.pause.normal')}</option>
+                      <option value="long">{t('editor.stop.pause.long')}</option>
+                    </select>
+                  </label>
                 </div>
+                <input
+                  className="note-input"
+                  type="text"
+                  maxLength={MAX_NOTE}
+                  value={s.note ?? ''}
+                  placeholder={t('editor.stop.note')}
+                  aria-label={t('editor.stop.note')}
+                  onChange={(e) => patchStop(i, { note: e.target.value || undefined })}
+                />
                 <div className="gallery">
                   {galleryOf(s).map((m) => (
                     <MediaThumb key={m.blobId} item={m} label={t('editor.stop.media.remove')} onRemove={() => removeMedia(i, m.blobId)} />
@@ -412,6 +444,21 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                         <Icon name="route" />
                         <span>{on && st === 'loading' ? t('editor.leg.road.loading') : prof === 'foot' ? t('editor.leg.road.trail') : t('editor.leg.road')}</span>
                         {on && st === 'fail' && <span aria-hidden="true">!</span>}
+                      </button>
+                    )
+                  })()}
+                  {curvedLeg(trip, i) && (() => {
+                    const curved = trip.legs[i].bend !== 0
+                    return (
+                      <button
+                        type="button"
+                        className={'chip road' + (curved ? ' on' : '')}
+                        aria-pressed={curved}
+                        title={t('editor.leg.curve.hint')}
+                        onClick={() => setBend(i, curved ? 0 : undefined)}
+                      >
+                        <Icon name="route" />
+                        <span>{curved ? t('editor.leg.curve') : t('editor.leg.straight')}</span>
                       </button>
                     )
                   })()}
