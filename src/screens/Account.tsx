@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useI18n, type Key } from '../i18n'
 import { href } from '../router'
 import { Icon } from '../components/Icons'
 import { SiteFooter } from '../components/SiteFooter'
-import { authErrorKey, useAuth } from '../cloud/auth'
+import { authErrorCode, authErrorKey, useAuth } from '../cloud/auth'
 
 type Mode = 'signin' | 'signup' | 'reset'
 
@@ -26,7 +26,7 @@ export default function Account() {
   const [password, setPassword] = useState('')
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<{ key: Key; ok?: boolean }>()
+  const [msg, setMsg] = useState<{ key: Key; ok?: boolean; code?: string }>()
 
   const run = async (fn: () => Promise<void>, okKey?: Key) => {
     setBusy(true)
@@ -35,11 +35,15 @@ export default function Account() {
       await fn()
       if (okKey) setMsg({ key: okKey, ok: true })
     } catch (e) {
-      setMsg({ key: authErrorKey(e) as Key })
+      setMsg({ key: authErrorKey(e) as Key, code: authErrorCode(e) })
     } finally {
       setBusy(false)
     }
   }
+
+  useEffect(() => {
+    if (auth.redirectError) setMsg({ key: authErrorKey(auth.redirectError) as Key, code: authErrorCode(auth.redirectError) })
+  }, [auth.redirectError])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -160,6 +164,7 @@ export default function Account() {
           {msg && (
             <p className="small" role="status" style={{ color: msg.ok ? 'var(--ocean)' : 'var(--danger)' }}>
               {t(msg.key)}
+              {msg.code && <span className="err-code"> ({msg.code})</span>}
             </p>
           )}
           <button className="btn btn-primary" type="submit" disabled={busy || !auth.ready}>

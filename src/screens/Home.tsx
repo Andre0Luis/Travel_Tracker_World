@@ -8,7 +8,7 @@ import { Logo, Symbol } from '../components/Logo'
 import { TripThumb } from '../components/TripThumb'
 import { formatDate } from '../anim/overlay'
 import { SiteFooter } from '../components/SiteFooter'
-import { demoTrip } from '../model/demo'
+import { DEMO_ID, demoTrip } from '../model/demo'
 import { useAuth } from '../cloud/auth'
 
 export function LangSelect() {
@@ -49,16 +49,35 @@ function AccountButton() {
   )
 }
 
+const WELCOME_DONE = 'ttw.welcome.done'
+const DEMO_SEEDED = 'ttw.demo.seeded'
+
 export default function Home() {
   const { t, locale } = useI18n()
   const [trips, setTrips] = useState<Trip[] | null>(null)
   const [toast, setToast] = useState<string>()
   const fileRef = useRef<HTMLInputElement>(null)
 
+  const [welcome, setWelcome] = useState(() => !localStorage.getItem(WELCOME_DONE))
   const refresh = () => listTrips().then(setTrips).catch(() => setTrips([]))
   useEffect(() => {
-    refresh()
+    // Primeiro acesso: já deixa o roteiro de exemplo pronto, como tutorial.
+    ;(async () => {
+      let list = await listTrips().catch(() => [] as Trip[])
+      if (!list.length && !localStorage.getItem(DEMO_SEEDED)) {
+        localStorage.setItem(DEMO_SEEDED, '1')
+        await saveTrip(demoTrip(t('home.demo.title')))
+        list = await listTrips().catch(() => [] as Trip[])
+      }
+      setTrips(list)
+    })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  const closeWelcome = () => {
+    localStorage.setItem(WELCOME_DONE, '1')
+    setWelcome(false)
+  }
+  const demo = trips?.find((tr) => tr.id === DEMO_ID)
   useEffect(() => {
     if (!toast) return
     const id = setTimeout(() => setToast(undefined), 3500)
@@ -74,6 +93,7 @@ export default function Home() {
   const tryDemo = async () => {
     const trip = demoTrip(t('home.demo.title'))
     await saveTrip(trip)
+    closeWelcome()
     go({ name: 'editor', id: trip.id, sheet: 'preview' })
   }
 
@@ -136,6 +156,33 @@ export default function Home() {
             </a>
           </div>
         </section>
+
+        {welcome && demo && (
+          <section className="welcome card" aria-labelledby="welcome-title">
+            <div className="welcome-head">
+              <Icon name="mountain" />
+              <h2 id="welcome-title">{t('home.welcome.title')}</h2>
+              <button className="icon-btn" onClick={closeWelcome} aria-label={t('home.welcome.close')}>
+                ×
+              </button>
+            </div>
+            <p className="muted">{t('home.welcome.body')}</p>
+            <ol className="welcome-steps">
+              <li>{t('home.welcome.step1')}</li>
+              <li>{t('home.welcome.step2')}</li>
+              <li>{t('home.welcome.step3')}</li>
+              <li>{t('home.welcome.step4')}</li>
+            </ol>
+            <div className="actions">
+              <a className="btn btn-primary" href={href({ name: 'editor', id: demo.id, sheet: 'preview' })} onClick={closeWelcome}>
+                <Icon name="play" /> {t('home.welcome.watch')}
+              </a>
+              <a className="btn" href={href({ name: 'editor', id: demo.id })} onClick={closeWelcome}>
+                {t('home.welcome.open')}
+              </a>
+            </div>
+          </section>
+        )}
 
         {trips && trips.length === 0 && (
           <section className="empty card">

@@ -1114,3 +1114,58 @@ button.link {
   width: 16px;
   height: 16px;
 }
+
+/* Boas-vindas do primeiro acesso */
+.welcome {
+  padding: 18px 18px 16px;
+  margin-bottom: 18px;
+  border: 2px solid var(--route);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.welcome-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.welcome-head svg {
+  color: var(--route-strong);
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.welcome-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 19px;
+}
+.welcome .icon-btn {
+  border: 0;
+  background: transparent;
+  font-size: 26px;
+  line-height: 1;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: inherit;
+}
+.welcome-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+}
+.welcome .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.trip-card .thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}

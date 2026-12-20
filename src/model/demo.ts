@@ -1,24 +1,39 @@
 import { emptyTrip, newId, type Stop, type Transport, type Trip } from './types'
 
-/** Roteiro de exemplo para quem chega agora: picos do Sudeste brasileiro. */
+/** Id fixo: o exemplo não se duplica e dá para saber se já existe. */
+export const DEMO_ID = 'exemplo-montanhas-guatemala'
+
+/**
+ * Roteiro de exemplo (e tutorial do primeiro acesso): uma temporada de
+ * montanhas saindo de Embu-Guaçu, com uma ida à Guatemala no meio.
+ * Mostra carro seguindo a estrada, ônibus, avião e paradas de montanha.
+ */
 export function demoTrip(title: string): Trip {
   const t = emptyTrip(title)
-  const s = (name: string, detail: string, coord: [number, number], date: string, extra: Partial<Stop> = {}): Stop => ({
-    id: newId(),
-    name,
-    detail,
-    coord,
-    date,
-    ...extra,
-  })
+  t.id = DEMO_ID
+  const home = (date: string): Stop => s('Embu-Guaçu', 'São Paulo, Brasil', [-46.811, -23.832], date)
+  function s(name: string, detail: string, coord: [number, number], date: string, extra: Partial<Stop> = {}): Stop {
+    return { id: newId(), name, detail, coord, date, ...extra }
+  }
+  const peak = { kind: 'mountain' as const }
   t.stops = [
-    s('São Paulo', 'São Paulo, Brasil', [-46.633, -23.55], '2026-07-03'),
-    s('Pico dos Marins', 'São Paulo, Brasil', [-45.1239, -22.4983], '2026-07-04', { kind: 'mountain', altitude: 2420 }),
-    s('Pico da Bandeira', 'Minas Gerais, Brasil', [-41.7914, -20.4346], '2026-07-07', { kind: 'mountain', altitude: 2892 }),
-    s('Rio de Janeiro', 'Rio de Janeiro, Brasil', [-43.1729, -22.9068], '2026-07-10'),
-    s('São Paulo', 'São Paulo, Brasil', [-46.633, -23.55], '2026-07-12'),
+    home('2026-03-06'),
+    s('Pedra da Gávea', 'Rio de Janeiro, Brasil', [-43.284, -22.998], '2026-03-07', { ...peak, altitude: 844 }),
+    home('2026-03-08'),
+    s('Pico Paraná', 'Paraná, Brasil', [-48.809, -25.251], '2026-04-18', { ...peak, altitude: 1877 }),
+    home('2026-04-19'),
+    s('Antigua Guatemala', 'Sacatepéquez, Guatemala', [-90.733, 14.557], '2026-06-10'),
+    s('Tikal', 'Petén, Guatemala', [-89.623, 17.222], '2026-06-14'),
+    s('Cidade da Guatemala', 'Guatemala', [-90.507, 14.634], '2026-06-17'),
+    home('2026-06-18'),
+    s('Pico Paraná', 'Paraná, Brasil', [-48.809, -25.251], '2026-08-22', { ...peak, altitude: 1877 }),
+    home('2026-08-23'),
+    s('Pico do Lopo', 'Extrema, Minas Gerais, Brasil', [-46.383, -22.876], '2026-09-12', peak),
+    home('2026-09-12'),
+    s('Santo Antônio do Pinhal', 'São Paulo, Brasil', [-45.663, -22.827], '2026-10-10'),
+    home('2026-10-11'),
   ]
-  const legs: Transport[] = ['car', 'car', 'car', 'plane']
+  const legs: Transport[] = ['car', 'car', 'car', 'car', 'plane', 'bus', 'bus', 'plane', 'car', 'car', 'car', 'car', 'car', 'car']
   t.legs = legs.map((transport) => ({ transport }))
   return t
 }
