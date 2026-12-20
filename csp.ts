@@ -1,0 +1,41 @@
+/**
+ * Política de segurança de conteúdo: o navegador só carrega scripts do próprio
+ * site (e do Google, para o login), e só conversa com os serviços listados.
+ * Bloqueia script injetado, iframe malicioso e envio de dados para outro lugar.
+ */
+const FIREBASE_AUTH = 'https://travel-tracker-world.firebaseapp.com'
+
+export const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://apis.google.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https://tiles.openfreemap.org https://*.googleusercontent.com",
+  "font-src 'self' data:",
+  "media-src 'self' blob:",
+  "worker-src 'self' blob:",
+  [
+    "connect-src 'self' blob: data:",
+    'https://tiles.openfreemap.org',
+    'https://photon.komoot.io',
+    'https://api.open-meteo.com',
+    'https://firestore.googleapis.com',
+    'https://identitytoolkit.googleapis.com',
+    'https://securetoken.googleapis.com',
+    'https://www.googleapis.com',
+    FIREBASE_AUTH,
+  ].join(' '),
+  `frame-src ${FIREBASE_AUTH} https://accounts.google.com https://apis.google.com`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+].join('; ')
+
+/** Cabeçalhos para quem permite definir (Vercel). */
+export const SECURITY_HEADERS = {
+  'Content-Security-Policy': CSP + "; frame-ancestors 'none'; upgrade-insecure-requests",
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+  'Cross-Origin-Opener-Policy': 'same-origin-allow-popups',
+}

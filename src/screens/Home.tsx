@@ -9,6 +9,7 @@ import { TripThumb } from '../components/TripThumb'
 import { formatDate } from '../anim/overlay'
 import { SiteFooter } from '../components/SiteFooter'
 import { demoTrip } from '../model/demo'
+import { useAuth } from '../cloud/auth'
 
 export function LangSelect() {
   const { lang, setLang, t } = useI18n()
@@ -33,6 +34,19 @@ function download(blob: Blob, name: string) {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+
+function AccountButton() {
+  const { t } = useI18n()
+  const auth = useAuth()
+  if (!auth.enabled) return null
+  const a = auth.registered ? auth.account : null
+  return (
+    <a className="btn btn-small btn-ghost account-btn" href={href({ name: 'account' })} aria-label={t('account.title')}>
+      {a?.photo ? <img className="avatar sm" src={a.photo} alt="" referrerPolicy="no-referrer" /> : <Icon name="user" />}
+      <span className="hide-sm">{a ? (a.name?.split(' ')[0] ?? t('account.title')) : t('account.signin')}</span>
+    </a>
+  )
 }
 
 export default function Home() {
@@ -106,6 +120,7 @@ export default function Home() {
       <header className="topbar">
         <Logo />
         <span className="spacer" />
+        <AccountButton />
         <LangSelect />
       </header>
       {toast && <div className="toast">{toast}</div>}

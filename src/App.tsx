@@ -6,6 +6,8 @@ import Home from './screens/Home'
 const Editor = lazy(() => import('./screens/Editor'))
 const Import = lazy(() => import('./screens/Import'))
 const About = lazy(() => import('./screens/About'))
+const Account = lazy(() => import('./screens/Account'))
+const Admin = lazy(() => import('./screens/Admin'))
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine)
@@ -35,6 +37,8 @@ export default function App() {
         {route.name === 'home' && <Home />}
         {route.name === 'import' && <Import />}
         {route.name === 'about' && <About />}
+        {route.name === 'account' && <Account />}
+        {route.name === 'admin' && <Admin />}
         {route.name === 'editor' && <Editor key={route.id} id={route.id} sheet={route.sheet} />}
       </Suspense>
     </>

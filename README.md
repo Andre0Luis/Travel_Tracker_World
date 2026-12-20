@@ -44,3 +44,10 @@ O workflow `.github/workflows/deploy.yml` roda testes e build em cada PR e publi
 - Busca de lugares: [Photon](https://photon.komoot.io) (komoot), dados OpenStreetMap.
 - Ícones de transporte da interface: [Lucide](https://lucide.dev) (ISC).
 - Veículos isométricos e identidade visual: Travel Tracker World.
+
+## Contas e nuvem (opcional)
+
+- Login (Google, e-mail e visitante anônimo) e banco no Firebase, projeto `travel-tracker-world`.
+- A chave pública do app web entra no build pela variável `VITE_FIREBASE_API_KEY` (variável do repositório no GitHub Actions e variável de ambiente na Vercel). Sem ela, o app funciona só no aparelho.
+- Regras do Firestore em `firestore.rules`: cada pessoa só lê e grava os próprios dados; o painel de admin só lê contagens e exige um documento `admins/{uid}` criado à mão no console.
+- Cabeçalhos de segurança: `csp.ts` (CSP como `<meta>` no build) e `vercel.json` (gerado com `npx tsx scripts/vercel-json.ts`).

@@ -33,16 +33,39 @@ export async function getTrip(id: string): Promise<Trip | undefined> {
   return t && migrateTrip(t)
 }
 
+// Quem quiser saber de mudanças (a sincronização com a nuvem) se inscreve aqui.
+type TripEvent = { type: 'save'; trip: Trip } | { type: 'delete'; id: string }
+const listeners = new Set<(e: TripEvent) => void>()
+export function onTripChange(fn: (e: TripEvent) => void): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}
+const emit = (e: TripEvent) => listeners.forEach((fn) => fn(e))
+
 export async function saveTrip(trip: Trip): Promise<void> {
-  await (await db()).put('trips', { ...trip, updatedAt: Date.now() })
+  const t = { ...trip, updatedAt: Date.now() }
+  await (await db()).put('trips', t)
+  emit({ type: 'save', trip: t })
 }
 
-export async function deleteTrip(trip: Trip): Promise<void> {
+/** Grava uma viagem vinda da nuvem sem avisar a sincronização (evita eco). */
+export async function putTripQuiet(trip: Trip): Promise<void> {
+  await (await db()).put('trips', trip)
+}
+
+export async function deleteTripQuiet(id: string): Promise<void> {
+  const d = await db()
+  const t = await d.get('trips', id)
+  if (t) await deleteTrip(t, true)
+}
+
+export async function deleteTrip(trip: Trip, quiet = false): Promise<void> {
   const d = await db()
   const tx = d.transaction(['trips', 'blobs'], 'readwrite')
   for (const s of trip.stops) for (const m of galleryOf(s)) await tx.objectStore('blobs').delete(m.blobId)
   await tx.objectStore('trips').delete(trip.id)
   await tx.done
+  if (!quiet) emit({ type: 'delete', id: trip.id })
 }
 
 export async function putBlob(id: string, blob: Blob): Promise<void> {
