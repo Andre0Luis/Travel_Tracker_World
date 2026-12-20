@@ -70,13 +70,16 @@ export default function CreateFromLink({ query }: { query: string }) {
   return (
     <div className="screen">
       <header className="topbar">
-        <a className="btn btn-ghost btn-icon" href={href({ name: 'home' })} aria-label={t('editor.back')}>
+        <a className="btn btn-ghost back-btn" href={href({ name: 'home' })} aria-label={t('editor.back')}>
           <Icon name="back" />
+          <span className="back-label">{t('editor.back')}</span>
         </a>
-        <h2 style={{ fontSize: 18 }}>{t('link.title')}</h2>
+        <h2 style={{ fontSize: 18 }}>{query.trim() ? t('link.title') : t('ai.title')}</h2>
       </header>
       <main className="container">
-        {!parsed ? (
+        {!parsed && !query.trim() ? (
+          <AiHelper />
+        ) : !parsed ? (
           <p className="muted">{t('link.invalid')}</p>
         ) : (
           <section className="card link-card">
@@ -105,5 +108,80 @@ export default function CreateFromLink({ query }: { query: string }) {
         <SiteFooter />
       </main>
     </div>
+  )
+}
+
+/**
+ * Monta o pedido para um assistente de IA (ChatGPT, Meta AI, Gemini...) devolver o link mágico.
+ * O texto já leva embutidas as regras do link, porque muitos assistentes não conseguem abrir o llms.txt.
+ */
+export function aiPrompt(description: string, origin: string, lang: string): string {
+  const site = origin.replace(/\/$/, '')
+  const rules = [
+    `${site}/#/criar?titulo=TITLE&p=STOP&p=STOP...`,
+    '- p = one stop, in travel order (max 60). Inside each stop, in this order: Name, then @lat,lng (decimal, recommended), ^ for mountain or ^1877 with altitude in meters, ~transport used to ARRIVE at this stop (plane, car, van, bus, train, boat, bike, walk), #YYYY-MM-DD date.',
+    '- URL-encode spaces and accents (^ = %5E, # = %23).',
+    `- Example: ${site}/#/criar?titulo=Pico%20Paran%C3%A1&p=S%C3%A3o%20Paulo@-23.55,-46.63&p=Pico%20Paran%C3%A1@-25.251,-48.809%5E1877~car%232026-04-18&p=S%C3%A3o%20Paulo@-23.55,-46.63~car`,
+    `- Full guide: ${site}/llms.txt`,
+  ].join('\n')
+  const ask =
+    lang === 'en'
+      ? 'Build the Travel Tracker World magic link for the trip below. Use real coordinates, mark mountains with their altitude and pick the most likely transport for each leg. Reply with the link and a one-line summary of the stops.'
+      : lang === 'es'
+        ? 'Arma el enlace mágico de Travel Tracker World para el viaje de abajo. Usa coordenadas reales, marca las montañas con su altitud y elige el transporte más probable para cada tramo. Responde con el enlace y un resumen de una línea de las paradas.'
+        : 'Monte o link mágico do Travel Tracker World para a viagem abaixo. Use coordenadas reais, marque as montanhas com a altitude e escolha o transporte mais provável de cada trecho. Responda com o link e um resumo de uma linha das paradas.'
+  const label = lang === 'en' ? 'Trip' : lang === 'es' ? 'Viaje' : 'Viagem'
+  return `${ask}\n\n${label}: ${description.trim()}\n\n[Travel Tracker World link format]\n${rules}`
+}
+
+const AI_APPS = [
+  { name: 'ChatGPT', url: (q: string) => `https://chatgpt.com/?q=${encodeURIComponent(q)}` },
+  { name: 'Meta AI', url: () => 'https://www.meta.ai/' },
+  { name: 'Gemini', url: () => 'https://gemini.google.com/app' },
+]
+
+function AiHelper() {
+  const { t, lang } = useI18n()
+  const [text, setText] = useState('')
+  const [copied, setCopied] = useState(false)
+  const prompt = aiPrompt(text || t('ai.placeholder'), window.location.origin + window.location.pathname.replace(/index\.html$/, ''), lang)
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2500)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <section className="card ai-card">
+      <h1 style={{ fontSize: 24 }}>{t('ai.heading')}</h1>
+      <p className="muted">{t('ai.intro')}</p>
+      <ol className="ai-steps">
+        <li>{t('ai.step1')}</li>
+        <li>{t('ai.step2')}</li>
+        <li>{t('ai.step3')}</li>
+      </ol>
+      <label className="field">
+        <span className="small muted">{t('ai.label')}</span>
+        <textarea rows={4} maxLength={1500} value={text} placeholder={t('ai.placeholder')} onChange={(e) => setText(e.target.value)} />
+      </label>
+      <div className="ai-actions">
+        <button className="btn btn-primary" onClick={copy} data-tip={t('ai.copy.tip')}>
+          <Icon name="copy" />
+          {copied ? t('ai.copied') : t('ai.copy')}
+        </button>
+        {AI_APPS.map((a) => (
+          <a key={a.name} className="btn" href={a.url(prompt)} target="_blank" rel="noopener noreferrer">
+            <Icon name="external" />
+            {a.name}
+          </a>
+        ))}
+      </div>
+      <p className="small muted">{t('ai.note')}</p>
+    </section>
   )
 }

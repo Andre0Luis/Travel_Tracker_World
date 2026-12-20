@@ -357,6 +357,13 @@ export default function Home() {
             <span className="qt">{t('home.import')}</span>
             <span className="qd">{t('home.import.desc')}</span>
           </a>
+          <a className="quick-tile" href={href({ name: 'create', query: '' })} data-tip={t('tip.ai')}>
+            <span className="qi">
+              <Icon name="sparkles" />
+            </span>
+            <span className="qt">{t('home.ai')}</span>
+            <span className="qd">{t('home.ai.desc')}</span>
+          </a>
           {demo ? (
             <a className="quick-tile" href={href({ name: 'editor', id: demo.id, sheet: 'preview' })}>
               <span className="qi">

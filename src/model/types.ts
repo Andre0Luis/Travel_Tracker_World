@@ -23,7 +23,19 @@ export type StopPause = 'short' | 'long'
 
 export const MAX_NOTE = 90
 
-export const MAX_MEDIA_PER_STOP = 6
+/** Cada parada aceita até 3 fotos OU 1 vídeo (decisão do produto). */
+export const MAX_PHOTOS_PER_STOP = 3
+
+/** Garante a regra 3 fotos ou 1 vídeo: com um vídeo, fica só ele; sem vídeo, as 3 primeiras fotos. */
+export function fitGallery(list: StopMedia[]): StopMedia[] {
+  const video = list.find((m) => m.kind === 'video')
+  return video ? [video] : list.slice(0, MAX_PHOTOS_PER_STOP)
+}
+
+/** Ainda dá para adicionar mídia nesta galeria? */
+export function galleryHasRoom(list: StopMedia[]): boolean {
+  return !list.some((m) => m.kind === 'video') && list.length < MAX_PHOTOS_PER_STOP
+}
 
 export interface Stop {
   id: string

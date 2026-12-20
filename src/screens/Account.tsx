@@ -55,8 +55,9 @@ export default function Account() {
 
   const top = (
     <header className="topbar">
-      <a className="btn btn-ghost btn-icon" href={href({ name: 'home' })} aria-label={t('editor.back')}>
+      <a className="btn btn-ghost back-btn" href={href({ name: 'home' })} aria-label={t('editor.back')}>
         <Icon name="back" />
+        <span className="back-label">{t('editor.back')}</span>
       </a>
       <h2 style={{ fontSize: 18 }}>{t('account.title')}</h2>
     </header>

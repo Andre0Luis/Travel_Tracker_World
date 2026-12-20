@@ -1,4 +1,4 @@
-import { DEFAULT_STYLE, MAX_MEDIA_PER_STOP, MAX_NOTE, normalizeLegs, TRANSPORTS, type Leg, type Stop, type StopMedia, type Transport, type Trip } from './types'
+import { DEFAULT_STYLE, fitGallery, MAX_NOTE, normalizeLegs, TRANSPORTS, type Leg, type Stop, type StopMedia, type Transport, type Trip } from './types'
 
 /**
  * Tudo que entra de fora (backup, nuvem) passa por aqui: só campos conhecidos,
@@ -44,10 +44,9 @@ function stop(v: unknown): Stop | undefined {
   const lat = num(o.coord[1], -90, 90)
   const name = str(o.name, 120)
   if (lng === undefined || lat === undefined || !name) return
-  const gallery = [...(Array.isArray(o.gallery) ? o.gallery : []), ...(o.media ? [o.media] : [])]
+  const gallery = fitGallery([...(Array.isArray(o.gallery) ? o.gallery : []), ...(o.media ? [o.media] : [])]
     .map(media)
-    .filter((m): m is StopMedia => !!m)
-    .slice(0, MAX_MEDIA_PER_STOP)
+    .filter((m): m is StopMedia => !!m))
   return {
     id: id(o.id) ?? crypto.randomUUID(),
     name,

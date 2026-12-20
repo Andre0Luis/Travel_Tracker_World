@@ -19,7 +19,8 @@ export default function PreviewSheet({
   onExport: () => void
 }) {
   const { t } = useI18n()
-  const [tab, setTab] = useState<Tab>('map')
+  // No celular os ajustes começam fechados, para a prévia ficar grande. Tocar na aba aberta fecha de novo.
+  const [tab, setTab] = useState<Tab | null>(() => (window.matchMedia?.('(max-width: 760px)').matches ? null : 'map'))
   const style = trip.style
   const set = (patch: Partial<TripStyle>) => onChange({ ...style, ...patch })
 
@@ -32,8 +33,9 @@ export default function PreviewSheet({
   return (
     <div className="sheet" role="dialog" aria-label={t('preview.title')}>
       <header className="topbar">
-        <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label={t('common.close')}>
-          <Icon name="close" />
+        <button className="btn btn-ghost back-btn" onClick={onClose} aria-label={t('editor.back')}>
+          <Icon name="back" />
+          <span className="back-label">{t('editor.back')}</span>
         </button>
         <h2 className="sheet-title">{trip.title}</h2>
         <button className="btn btn-primary" onClick={onExport} data-tip={t('tip.export')}>
@@ -46,7 +48,7 @@ export default function PreviewSheet({
       <div className="controls">
         <div className="tabs" role="tablist">
           {(['map', 'color', 'speed', 'format'] as Tab[]).map((k) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-tip={t(`tip.tab.${k}`)}>
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(tab === k ? null : k)} data-tip={t(`tip.tab.${k}`)}>
               {t(`preview.tab.${k}`)}
             </button>
           ))}

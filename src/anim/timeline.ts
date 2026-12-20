@@ -84,18 +84,24 @@ export interface Timeline {
   summary: TripSummary
 }
 
-export const MAX_DURATION = 60
+/** Até 90 s: roteiros longos não precisam acelerar os trechos (Reels e TikTok aceitam). */
+export const MAX_DURATION = 90
 const INTRO = 1.4
 const HOLD = 1.5
 /** Montanha com relevo: tempo para a câmera inclinar e mostrar o pico. */
 const HOLD_PEAK = 3.2
 const SLIDE_PHOTO = 2.4
 const SLIDE_GAP = 0.15
-const OUTRO = 2.8
+/** Final: afasta e mostra o resumo, depois a marca se monta na tela. */
+export const END_CARD_AT = 3.4
+export const END_CARD_LEN = 2.8
+const OUTRO = END_CARD_AT + END_CARD_LEN
 export const MEDIA_MAX = 10
 
+/** Trechos curtos também ganham tempo suficiente para o veículo andar sem pressa. */
+export const MIN_TRAVEL = 2.2
 export function travelSeconds(km: number): number {
-  return 1.5 + 1.25 * Math.log10(1 + km / 10)
+  return MIN_TRAVEL + 1.1 * Math.log10(1 + km / 10)
 }
 
 export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
@@ -154,13 +160,23 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
     return i === 0 ? (INTRO * k) / speed + noteExtra : (HOLD * k) / Math.sqrt(speed) + noteExtra
   }
   // Durações brutas, depois escaladas pela velocidade e pelo limite de 60 s.
-  const travel = legs.map((l) => travelSeconds(l.km) / speed)
+  const raw = legs.map((l) => travelSeconds(l.km) / speed)
   const holds = trip.stops.map((_, i) => holdOf(i))
-  // Acima de 60 s, encurta primeiro os trechos (até 45%) para não cortar fotos e vídeos.
+  // Acima de 60 s, encurta primeiro a parte longa dos trechos (os curtos quase não mudam,
+  // para não acelerar demais) e depois as paradas, sem cortar fotos e vídeos.
   const budget = MAX_DURATION - OUTRO
-  const travelSum = travel.reduce((a, b) => a + b, 0)
+  const floor = Math.min(MIN_TRAVEL / speed, 1.6)
   const holdSum = holds.reduce((a, b) => a + b, 0)
-  const kt = travelSum + holdSum > budget && travelSum > 0 ? Math.max(0.45, Math.min(1, (budget - holdSum) / travelSum)) : 1
+  const rawSum = raw.reduce((a, b) => a + b, 0)
+  const floorSum = raw.reduce((a, r) => a + Math.min(r, floor), 0)
+  const extraSum = rawSum - floorSum
+  let ke = 1
+  if (rawSum + holdSum > budget && extraSum > 0) ke = Math.max(0.15, Math.min(1, (budget - holdSum - floorSum) / extraSum))
+  const travel = raw.map((r) => Math.min(r, floor) + Math.max(0, r - floor) * ke)
+  const travelSum = travel.reduce((a, b) => a + b, 0)
+  // Ainda passou? Divide o aperto entre trechos (até 60%) e paradas.
+  let kt = 1
+  if (travelSum + holdSum > budget) kt = Math.max(0.6, Math.min(1, (budget - holdSum) / travelSum))
   const kh = travelSum * kt + holdSum > budget && holdSum > 0 ? (budget - travelSum * kt) / holdSum : 1
 
   let t = 0
