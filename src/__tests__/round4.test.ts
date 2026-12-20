@@ -152,3 +152,27 @@ describe('link mágico: lugar perto da parada anterior', () => {
     expect(pickNear([spain, rj])).toBe(spain)
   })
 })
+
+import { visitSource, statKey, countryOf } from '../cloud/stats'
+import { shareTargets } from '../components/ShareApp'
+describe('estatísticas de uso', () => {
+  it('descobre de onde veio a visita', () => {
+    expect(visitSource('?src=instagram', '')).toBe('instagram')
+    expect(visitSource('?utm_source=WhatsApp', '')).toBe('whatsapp')
+    expect(visitSource('?src=blabla', '')).toBe('other')
+    expect(visitSource('', 'https://l.instagram.com/?u=x')).toBe('instagram')
+    expect(visitSource('', 'https://t.co/abc')).toBe('x')
+    expect(visitSource('', '')).toBe('direct')
+  })
+  it('chaves seguras e países', () => {
+    expect(statKey('São Paulo!')).toBe('sao_paulo')
+    expect(statKey('')).toBe(null)
+    expect(countryOf('Paraná, Brasil')).toBe('brasil')
+    expect(countryOf(undefined)).toBe(null)
+  })
+  it('cada rede leva um link marcado', () => {
+    const t = shareTargets('Oi', 'https://a.app/')
+    expect(decodeURIComponent(t.find((x) => x.id === 'whatsapp')!.href)).toContain('https://a.app/?src=whatsapp')
+    expect(decodeURIComponent(t.find((x) => x.id === 'facebook')!.href)).toContain('https://a.app/?src=facebook')
+  })
+})

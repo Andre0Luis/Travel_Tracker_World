@@ -2452,3 +2452,86 @@ button.link {
 .ai-hint {
   color: var(--route-strong);
 }
+
+.footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.site-footer .footer-actions .share-app {
+  margin-bottom: 0;
+}
+.feedback-pop .field {
+  display: grid;
+  gap: 6px;
+}
+.feedback-pop textarea,
+.feedback-pop input {
+  width: 100%;
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.tagged-links,
+.feedback-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.tagged-links li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tagged-links code {
+  word-break: break-all;
+  font-size: 12px;
+}
+.feedback-list li {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.feedback-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.feedback-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.badge-kind {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--sky, #cfeaec);
+  color: #14213d;
+  font-weight: 600;
+}
+.badge-kind.kind-bug {
+  background: #fde2d8;
+}
+.topbar .logo-link {
+  flex: 0 1 auto;
+  overflow: hidden;
+}
+.topbar .logo-link .logo {
+  max-width: 100%;
+}
+@media (max-width: 400px) {
+  /* No celular pequeno o compartilhar fica no rodapé, para o topo não apertar. */
+  .topbar .share-app {
+    display: none;
+  }
+}

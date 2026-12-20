@@ -5,6 +5,7 @@ import { Icon } from '../components/Icons'
 import { SiteFooter } from '../components/SiteFooter'
 import { useAuth } from '../cloud/auth'
 import { firebase } from '../cloud/firebase'
+import { AdminUsage } from './AdminUsage'
 
 interface Stats {
   registered: number
@@ -35,7 +36,7 @@ export interface AdminUser {
   lastSeen?: number
 }
 
-const ONLINE_MS = 2.5 * 60_000
+const ONLINE_MS = 5 * 60_000
 const DAY = 86_400_000
 
 async function loadStats(): Promise<Stats> {
@@ -310,6 +311,7 @@ export default function Admin() {
                 </ul>
               </section>
             </div>
+            <AdminUsage />
             <section className="card users-card">
               <div className="users-head">
                 <h3>

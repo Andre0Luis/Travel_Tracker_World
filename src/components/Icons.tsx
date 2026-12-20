@@ -20,6 +20,7 @@ const PATHS: Record<string, string> = {
   up: 'M18 15l-6-6-6 6',
   down: 'M6 9l6 6 6-6',
   close: 'M18 6 6 18M6 6l12 12',
+  message: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
   copy: 'M8 8h12v12H8zM4 16V4h12',
   edit: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',

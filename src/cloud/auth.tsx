@@ -33,7 +33,8 @@ interface AuthValue {
 
 const Ctx = createContext<AuthValue | null>(null)
 
-const HEARTBEAT_MS = 60_000
+/** Um sinal a cada 2 min (poupa a cota grátis do Firebase em picos de acesso). */
+const HEARTBEAT_MS = 120_000
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(!cloudEnabled)
@@ -84,12 +85,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     accountRef.current = account
   }, [account])
 
-  // Presença: um sinal por minuto enquanto a aba está visível.
+  // Presença: um sinal a cada 2 min enquanto a aba está visível.
   useEffect(() => {
     if (!account) return
     let timer: ReturnType<typeof setInterval> | undefined
+    let lastBeat = 0
     const beat = async () => {
       if (document.visibilityState !== 'visible') return
+      if (Date.now() - lastBeat < HEARTBEAT_MS / 2) return
+      lastBeat = Date.now()
       const { db, F } = await firebase()
       await F.setDoc(F.doc(db, 'presence', account.uid), { lastSeen: F.serverTimestamp(), anon: account.anonymous }).catch(() => {})
       if (!account.anonymous) {

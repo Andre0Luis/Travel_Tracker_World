@@ -526,11 +526,26 @@ function drawWatermark(ctx: CanvasRenderingContext2D, env: OverlayEnv, unit: num
   if (!img) return
   const ww = Math.min(env.w * 0.36, unit * 30)
   const wh = (ww * img.naturalHeight) / img.naturalWidth
+  const fs = Math.max(10, unit * 1.55)
+  const x = env.w - ww - unit * 2.4
+  const y = env.h - wh - fs * 1.6 - unit * 2.4
   ctx.save()
   ctx.globalAlpha = 0.85
-  ctx.drawImage(img, env.w - ww - unit * 2.4, env.h - wh - unit * 2.4, ww, wh)
+  ctx.drawImage(img, x, y, ww, wh)
+  // Link do app embaixo do logo (cada vídeo postado leva gente nova)
+  ctx.font = `700 ${fs}px Inter, sans-serif`
+  ctx.textAlign = 'right'
+  ctx.textBaseline = 'top'
+  ctx.lineWidth = fs * 0.28
+  ctx.strokeStyle = 'rgba(20,33,61,0.55)'
+  ctx.strokeText(APP_HOST, x + ww, y + wh + fs * 0.35)
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillText(APP_HOST, x + ww, y + wh + fs * 0.35)
   ctx.restore()
 }
+
+/** Endereço curto do app, escrito nos vídeos. */
+export const APP_HOST = 'travel-tracker-world.vercel.app'
 
 const SUMMARY_LABELS: Record<string, { km: string; places: string; peaks: string; countries: string; highest: string }> = {
   pt: { km: 'km', places: 'lugares', peaks: 'montanhas', countries: 'países', highest: 'Ponto mais alto' },
@@ -767,6 +782,15 @@ export function drawEndCard(ctx: CanvasRenderingContext2D, p: number, env: Overl
     const lw = total * easeOutCubic(span(p, 0.88, 1))
     roundRect(ctx, w / 2 - lw / 2, y + unit * 3, lw, unit * 0.5, unit * 0.25)
     ctx.fill()
+    // Endereço do app, para quem viu o vídeo fazer o seu
+    const urlA = easeOutCubic(span(p, 0.9, 1))
+    if (urlA > 0) {
+      ctx.globalAlpha = urlA
+      ctx.textAlign = 'center'
+      ctx.fillStyle = 'rgba(255,255,255,0.92)'
+      ctx.font = `600 ${unit * 2.3}px Inter, sans-serif`
+      ctx.fillText(APP_HOST, w / 2, y + unit * 7.5, w * 0.9)
+    }
   }
   ctx.restore()
 }
