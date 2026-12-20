@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
-import { fitGallery, galleryHasRoom, galleryOf, MAX_PHOTOS_PER_STOP, MAX_NOTE, newId, normalizeLegs, TRANSPORTS, type Stop, type StopMedia, type StopPause, type Transport, type Trip } from '../model/types'
-import { deleteBlob, getBlob, getTrip, saveTrip } from '../storage/db'
+import { fitGallery, galleryHasRoom, galleryOf, MAX_PHOTOS_PER_STOP, MAX_NOTE, newId, normalizeLegs, TRANSPORTS, type Stop, type StopPause, type Transport, type Trip } from '../model/types'
+import { deleteBlob, getTrip, saveTrip } from '../storage/db'
 import { go, href } from '../router'
 import { distanceKm } from '../geo/geo'
 import { roadProfile, routeKey } from '../geo/roads'
@@ -11,36 +11,10 @@ import { SearchBox } from '../components/SearchBox'
 import { EditorMap, curvedLeg } from '../components/EditorMap'
 import { Icon, TransportIcon } from '../components/Icons'
 import { ingestMedia } from '../storage/mediaIngest'
+import { MediaThumb } from '../components/MediaThumb'
 
 const PreviewSheet = lazy(() => import('./PreviewSheet'))
 const ExportSheet = lazy(() => import('./ExportSheet'))
-
-function MediaThumb({ item, onRemove, label }: { item: StopMedia; onRemove: () => void; label: string }) {
-  const [url, setUrl] = useState<string>()
-  useEffect(() => {
-    let u: string | undefined
-    getBlob(item.blobId).then((b) => {
-      if (b) setUrl((u = URL.createObjectURL(b)))
-    })
-    return () => {
-      if (u) URL.revokeObjectURL(u)
-    }
-  }, [item.blobId])
-  return (
-    <div className="media-thumb">
-      {url &&
-        (item.kind === 'photo' ? (
-          <img src={url} alt="" />
-        ) : (
-          <video src={url} muted playsInline loop autoPlay />
-        ))}
-      {item.kind === 'video' && <span className="badge-video" aria-hidden="true">▶</span>}
-      <button type="button" className="remove" onClick={onRemove} aria-label={label}>
-        ×
-      </button>
-    </div>
-  )
-}
 
 export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 'export' }) {
   const { t } = useI18n()

@@ -1,14 +1,16 @@
 import { track } from '../cloud/stats'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
 import { go, href } from '../router'
 import { Icon, TransportIcon } from '../components/Icons'
 import { SiteFooter } from '../components/SiteFooter'
 import { parseMagicLink } from '../model/magicLink'
-import { emptyTrip, newId, normalizeLegs, type Leg, type Stop } from '../model/types'
+import { emptyTrip, fitGallery, galleryHasRoom, MAX_PHOTOS_PER_STOP, newId, normalizeLegs, type Leg, type Stop, type StopMedia } from '../model/types'
 import { searchPlaces } from '../geo/search'
 import { distanceKm } from '../geo/geo'
-import { saveTrip } from '../storage/db'
+import { deleteBlob, saveTrip } from '../storage/db'
+import { ingestMedia } from '../storage/mediaIngest'
+import { MediaThumb } from '../components/MediaThumb'
 import { SITE_URL } from '../cloud/config'
 import { SearchBox } from '../components/SearchBox'
 import type { Place } from '../geo/search'
@@ -21,6 +23,54 @@ export default function CreateFromLink({ query }: { query: string }) {
   const [found, setFound] = useState<(Stop | null)[]>([])
   const [busy, setBusy] = useState(true)
   const [editing, setEditing] = useState<number | null>(null)
+  /** Fotos ou vídeo de cada parada, escolhidos antes de criar a viagem. */
+  const [media, setMedia] = useState<StopMedia[][]>([])
+  const [note, setNote] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const mediaTarget = useRef(-1)
+
+  const pickMedia = (i: number) => {
+    mediaTarget.current = i
+    fileRef.current?.click()
+  }
+
+  const onMediaFiles = async (files: File[]) => {
+    const i = mediaTarget.current
+    if (i < 0) return
+    // Regra: até 3 fotos OU 1 vídeo por parada.
+    let current = media[i] ?? []
+    let msg = ''
+    for (const file of files) {
+      const isVideo = file.type.startsWith('video/')
+      if (!galleryHasRoom(current) || (isVideo && current.length > 0)) {
+        msg = t('editor.stop.media.max', { n: MAX_PHOTOS_PER_STOP })
+        continue
+      }
+      try {
+        const { media: m, trimmed } = await ingestMedia(file)
+        current = fitGallery([...current, m])
+        const next = current
+        setMedia((all) => {
+          const n = [...all]
+          n[i] = next
+          return n
+        })
+        if (trimmed) msg = t('editor.stop.media.tooLong')
+      } catch {
+        msg = t('editor.stop.media.error')
+      }
+    }
+    setNote(msg)
+  }
+
+  const removeMedia = (i: number, blobId: string) => {
+    deleteBlob(blobId)
+    setMedia((all) => {
+      const n = [...all]
+      n[i] = (n[i] ?? []).filter((m) => m.blobId !== blobId)
+      return n
+    })
+  }
 
   /** Troca o lugar de uma parada (quando a busca achou o lugar errado). */
   const replace = (i: number, p: Place) => {
@@ -96,8 +146,10 @@ export default function CreateFromLink({ query }: { query: string }) {
     const stops: Stop[] = []
     const legs: Leg[] = []
     parsed.stops.forEach((s, i) => {
-      const st = found[i]
-      if (!st) return
+      const found_ = found[i]
+      if (!found_) return
+      const gallery = media[i] ?? []
+      const st: Stop = gallery.length ? { ...found_, gallery, date: found_.date ?? gallery[0].takenAt } : found_
       if (stops.length) {
         const prev = stops[stops.length - 1]
         legs.push({ transport: s.transport ?? (distanceKm(prev.coord, st.coord) > 700 ? 'plane' : 'car') })
@@ -130,12 +182,13 @@ export default function CreateFromLink({ query }: { query: string }) {
           <section className="card link-card">
             <h1 style={{ fontSize: 24 }}>{parsed.title || t('trip.untitled')}</h1>
             <p className="muted small">{t('link.body')}</p>
+            <p className="muted small">{t('link.media.hint')}</p>
             {parsed.ai && <p className="small ai-credit">✨ {t('link.aiBy', { ai: parsed.ai })}</p>}
             <ol className="link-stops">
               {parsed.stops.map((s, i) => (
                 <li key={i}>
-                  {i > 0 && <TransportIcon t={s.transport ?? 'car'} />}
                   <span>
+                    {i > 0 && <TransportIcon t={s.transport ?? 'car'} />}
                     <strong>{s.name}</strong>
                     {s.mountain && <span className="meta-pill text"> ▲ {s.altitude ? `${s.altitude} m` : ''}</span>}
                     <br />
@@ -146,26 +199,59 @@ export default function CreateFromLink({ query }: { query: string }) {
                           ? t('link.notFound')
                           : t('link.searching')}
                     </span>
+                    {(media[i]?.length ?? 0) > 0 && (
+                      <div className="gallery link-media">
+                        {media[i].map((m) => (
+                          <MediaThumb key={m.blobId} item={m} label={t('editor.stop.media.remove')} onRemove={() => removeMedia(i, m.blobId)} />
+                        ))}
+                      </div>
+                    )}
                     {editing === i && (
                       <div className="link-edit">
                         <SearchBox onPick={(p) => replace(i, p)} placeholder={t('link.edit.placeholder', { name: s.name })} mountainsFirst={!!s.mountain} />
                       </div>
                     )}
                   </span>
-                  {i < found.length && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-small link-edit-btn"
-                      onClick={() => setEditing(editing === i ? null : i)}
-                      aria-expanded={editing === i}
-                      data-tip={t('link.edit.tip')}
-                    >
-                      {editing === i ? t('link.edit.cancel') : t('link.edit')}
-                    </button>
-                  )}
+                  <div className="link-actions">
+                    {found[i] && galleryHasRoom(media[i] ?? []) && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-small link-edit-btn"
+                        onClick={() => pickMedia(i)}
+                        aria-label={t('link.media.add', { name: s.name })}
+                        data-tip={t('link.media.tip')}
+                      >
+                        <Icon name="image" />
+                      </button>
+                    )}
+                    {i < found.length && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-small link-edit-btn"
+                        onClick={() => setEditing(editing === i ? null : i)}
+                        aria-expanded={editing === i}
+                        data-tip={t('link.edit.tip')}
+                      >
+                        {editing === i ? t('link.edit.cancel') : t('link.edit')}
+                      </button>
+                    )}
+                  </div>
                 </li>
               ))}
             </ol>
+            {note && <p className="hint">{note}</p>}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*,video/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                const fs = Array.from(e.target.files ?? [])
+                if (fs.length) onMediaFiles(fs)
+                e.target.value = ''
+              }}
+            />
             <button className="btn btn-primary" disabled={busy || ok < 1} onClick={create}>
               <Icon name="play" /> {busy ? t('link.searching') : t('link.create', { n: ok })}
             </button>
