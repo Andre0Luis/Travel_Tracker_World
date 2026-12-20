@@ -4,10 +4,10 @@ import en from './en'
 import es from './es'
 
 export type Lang = 'pt' | 'en' | 'es'
-export const LANGS: { id: Lang; label: string; locale: string }[] = [
-  { id: 'pt', label: 'Português', locale: 'pt-BR' },
-  { id: 'en', label: 'English', locale: 'en' },
-  { id: 'es', label: 'Español', locale: 'es' },
+export const LANGS: { id: Lang; label: string; locale: string; flag: string }[] = [
+  { id: 'pt', label: 'Português', locale: 'pt-BR', flag: '🇧🇷' },
+  { id: 'en', label: 'English', locale: 'en', flag: '🇺🇸' },
+  { id: 'es', label: 'Español', locale: 'es', flag: '🇪🇸' },
 ]
 
 const DICTS: Record<Lang, Dict> = { pt, en, es }

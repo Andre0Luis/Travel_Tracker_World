@@ -20,7 +20,7 @@ export function LangSelect() {
       <select className="lang" value={lang} onChange={(e) => setLang(e.target.value as Lang)}>
         {LANGS.map((l) => (
           <option key={l.id} value={l.id}>
-            {l.label}
+            {l.flag} {l.label}
           </option>
         ))}
       </select>
