@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LANGS, useI18n, type Lang } from '../i18n'
+import { LANGS, useI18n, type Key, type Lang } from '../i18n'
 import { emptyTrip, newId, type Trip } from '../model/types'
 import { deleteTrip, exportBackup, importBackup, listTrips, saveTrip } from '../storage/db'
 import { go, href } from '../router'
@@ -9,6 +9,7 @@ import { TripThumb } from '../components/TripThumb'
 import { formatDate } from '../anim/overlay'
 import { SiteFooter } from '../components/SiteFooter'
 import { DEMO_ID, demoTrip } from '../model/demo'
+import { attachDemoMedia, DEMO_NOTE_KEYS } from '../model/demoMedia'
 import { buildMagicLink } from '../model/magicLink'
 import { InstallButton } from '../components/InstallButton'
 import { useAuth } from '../cloud/auth'
@@ -160,6 +161,7 @@ const peaksOf = (trip: Trip) => new Set(trip.stops.filter((x) => x.kind === 'mou
 
 const WELCOME_DONE = 'ttw.welcome.done'
 const DEMO_SEEDED = 'ttw.demo.seeded'
+const DEMO_MEDIA = 'ttw.demo.media'
 
 export default function Home() {
   const { t, locale } = useI18n()
@@ -180,6 +182,13 @@ export default function Home() {
         list = await listTrips().catch(() => [] as Trip[])
       }
       setTrips(list)
+      // O exemplo ganha fotos e um vídeo nas paradas (também para quem já tinha o exemplo).
+      const ex = list.find((tr) => tr.id === DEMO_ID)
+      if (ex && !localStorage.getItem(DEMO_MEDIA)) {
+        localStorage.setItem(DEMO_MEDIA, '1')
+        await saveTrip(await attachDemoMedia(ex, demoNotes()))
+        setTrips(await listTrips().catch(() => list))
+      }
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -200,8 +209,10 @@ export default function Home() {
     go({ name: 'editor', id: trip.id })
   }
 
+  const demoNotes = () => Object.fromEntries(DEMO_NOTE_KEYS.map((k) => [k, t(`demo.note.${k}` as Key)]))
+
   const tryDemo = async () => {
-    const trip = demoTrip(t('home.demo.title'))
+    const trip = await attachDemoMedia(demoTrip(t('home.demo.title')), demoNotes())
     await saveTrip(trip)
     closeWelcome()
     go({ name: 'editor', id: trip.id, sheet: 'preview' })
