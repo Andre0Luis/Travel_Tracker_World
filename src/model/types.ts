@@ -58,6 +58,10 @@ export function migrateTrip(t: Trip): Trip {
 export interface Leg {
   /** Transporte usado para chegar à parada de mesmo índice + 1. */
   transport: Transport
+  /** Por terra: true = linha curva em vez da estrada real. */
+  straight?: boolean
+  /** Estrada calculada (OSRM), guardada para funcionar offline. */
+  route?: { key: string; line: string; km?: number }
 }
 
 export type MapStyleId = 'light' | 'dark' | 'colorful'

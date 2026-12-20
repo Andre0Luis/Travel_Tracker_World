@@ -18,6 +18,7 @@ export const CSP = [
     'https://tiles.openfreemap.org',
     'https://photon.komoot.io',
     'https://api.open-meteo.com',
+    'https://routing.openstreetmap.de',
     'https://firestore.googleapis.com',
     'https://identitytoolkit.googleapis.com',
     'https://securetoken.googleapis.com',

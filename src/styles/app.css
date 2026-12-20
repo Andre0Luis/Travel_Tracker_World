@@ -1100,3 +1100,17 @@ button.link {
   justify-content: space-between;
   margin-top: 6px;
 }
+
+/* Botão "seguir a estrada" no trecho */
+.leg {
+  flex-wrap: wrap;
+}
+.leg .chip.road {
+  padding: 4px 10px;
+  font-size: 13px;
+  min-height: 32px;
+}
+.leg .chip.road svg {
+  width: 16px;
+  height: 16px;
+}

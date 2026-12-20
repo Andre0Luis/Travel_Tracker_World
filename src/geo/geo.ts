@@ -1,4 +1,5 @@
-import type { LngLat, Transport } from '../model/types'
+import type { Leg, LngLat, Transport } from '../model/types'
+import { storedRoad } from './roads'
 
 const R = 6371 // km
 const rad = (d: number) => (d * Math.PI) / 180
@@ -63,7 +64,13 @@ export function unwrap(pts: LngLat[]): LngLat[] {
   return out
 }
 
-export function legPath(a: LngLat, b: LngLat, transport: Transport): LngLat[] {
+export function legPath(a: LngLat, b: LngLat, transport: Transport, leg?: Leg): LngLat[] {
+  const road = leg && leg.transport === transport ? storedRoad(wrapLng(a), wrapLng(b), leg) : undefined
+  if (road) {
+    // A estrada vem em -180..180; desloca para a longitude contínua de `a`.
+    const shift = Math.round((a[0] - road[0][0]) / 360) * 360
+    return unwrap(road.map(([x, y]) => [x + shift, y] as LngLat))
+  }
   if (transport === 'plane') {
     // Alinha a rota com a longitude de partida (que pode estar fora de -180..180).
     const gc = greatCircle(a, b)
@@ -152,4 +159,10 @@ export function centerOf(b: Bounds): LngLat {
   const y = (mercY(b.minLat) + mercY(b.maxLat)) / 2
   const lat = deg(Math.atan(Math.sinh(Math.PI * (1 - 2 * y))))
   return [(b.minLng + b.maxLng) / 2, lat]
+}
+
+/** Longitude de volta para -180..180 (as rotas são guardadas assim). */
+export function wrapLng(c: LngLat): LngLat {
+  const x = ((((c[0] + 180) % 360) + 360) % 360) - 180
+  return [x, c[1]]
 }

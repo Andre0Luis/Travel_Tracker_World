@@ -66,7 +66,7 @@ export function buildTimeline(trip: Trip, vp: Viewport): Timeline {
   const legs: TimelineLeg[] = []
   for (let i = 0; i < coords.length - 1; i++) {
     const transport = trip.legs[i]?.transport ?? 'plane'
-    const line = polyline(legPath(coords[i], coords[i + 1], transport))
+    const line = polyline(legPath(coords[i], coords[i + 1], transport, trip.legs[i]))
     const bounds = boundsOf(line.pts)
     legs.push({
       index: i,

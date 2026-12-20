@@ -12,7 +12,7 @@ export function TripThumb({ trip }: { trip: Trip }) {
         <rect width={W} height={H} fill="#CFEAEC" />
       </svg>
     )
-  const paths = coords.slice(1).map((c, i) => legPath(coords[i], c, trip.legs[i]?.transport ?? 'plane'))
+  const paths = coords.slice(1).map((c, i) => legPath(coords[i], c, trip.legs[i]?.transport ?? 'plane', trip.legs[i]))
   const b = boundsOf(paths.length ? paths.flat() : coords)
   const pad = 26
   const sx = (W - pad * 2) / Math.max(0.01, b.maxLng - b.minLng)

@@ -118,6 +118,10 @@ const es: Dict = {
   'editor.stop.mountain': "Montaña",
   'editor.stop.altitude': "Altitud en metros",
   'editor.leg.transport': 'Transporte hasta la próxima parada',
+  'editor.leg.road': "Seguir la carretera",
+  'editor.leg.road.loading': "Buscando la carretera…",
+  'editor.leg.road.fail': "Carretera no encontrada, usando la curva",
+  'editor.leg.road.trail': "Seguir el sendero",
   'editor.preview': 'Ver animación',
   'editor.saved': 'Guardado en el dispositivo',
 

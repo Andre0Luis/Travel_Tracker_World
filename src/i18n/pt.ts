@@ -117,6 +117,10 @@ const pt = {
   'editor.stop.mountain': "Montanha",
   'editor.stop.altitude': "Altitude em metros",
   'editor.leg.transport': 'Transporte até a próxima parada',
+  'editor.leg.road': "Seguir a estrada",
+  'editor.leg.road.loading': "Buscando a estrada…",
+  'editor.leg.road.fail': "Estrada não encontrada, usando a curva",
+  'editor.leg.road.trail': "Seguir a trilha",
   'editor.preview': 'Ver animação',
   'editor.saved': 'Salvo no aparelho',
 
