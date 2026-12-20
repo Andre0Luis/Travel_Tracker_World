@@ -26,7 +26,9 @@ export function detectLang(): Lang {
 export type TFn = (key: Key, vars?: Record<string, string | number>) => string
 
 export function translate(lang: Lang, key: Key, vars?: Record<string, string | number>): string {
-  let s = DICTS[lang][key] ?? pt[key] ?? key
+  // Singular: usa a chave "<chave>.one" quando existe e n é 1.
+  const one = vars?.n === 1 ? ((key + '.one') as Key) : undefined
+  let s = (one && (DICTS[lang][one] ?? pt[one])) || DICTS[lang][key] || pt[key] || key
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v))
   return s
 }

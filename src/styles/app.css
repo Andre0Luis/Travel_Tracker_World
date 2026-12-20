@@ -785,3 +785,47 @@ select.lang {
   font-size: 14px;
   color: var(--muted);
 }
+
+/* Filtros da importação */
+.filters {
+  padding: 0;
+  overflow: hidden;
+}
+.filters-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.filters-head .small {
+  margin-left: auto;
+}
+.filters-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 16px 16px;
+}
+.filters .chip {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.found-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.row-gap {
+  display: flex;
+  gap: 6px;
+}

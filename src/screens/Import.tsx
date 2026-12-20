@@ -9,6 +9,7 @@ import { AWAY_KM, clusterPlaces, detectTrips, mergeTrips, splitTrip, type Detect
 import { DEFAULT_STYLE, newId, type LngLat, type Trip } from '../model/types'
 import { saveTrip } from '../storage/db'
 import { formatDate } from '../anim/overlay'
+import { AWAY_OPTIONS, DAYS_OPTIONS, DEFAULT_FILTERS, farthestKm, passes, yearsIn, type TransportFilter, type TripFilters } from '../import/filters'
 
 type Phase = { k: 'pick' } | { k: 'reading' } | { k: 'error'; msg: string } | { k: 'review' }
 
@@ -28,6 +29,9 @@ export default function Import() {
   const [names, setNames] = useState<Record<string, string>>({})
   const [naming, setNaming] = useState<{ done: number; total: number } | null>(null)
   const [over, setOver] = useState(false)
+  const [awayKm, setAwayKm] = useState(AWAY_KM)
+  const [filters, setFilters] = useState<TripFilters>(DEFAULT_FILTERS)
+  const [showFilters, setShowFilters] = useState(true)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const clusters: PlaceCluster[] = useMemo(() => (data ? clusterPlaces(data.visits).slice(0, 6) : []), [data])
@@ -35,18 +39,30 @@ export default function Import() {
 
   useEffect(() => {
     if (!data || !home) return
-    const found = detectTrips(data, home)
+    const found = detectTrips(data, home, awayKm)
     setTrips(found)
     setSelected(found.map(() => true))
-  }, [data, home])
+  }, [data, home, awayKm])
+
+  const visible = useMemo(() => trips.map((tr) => passes(tr, filters)), [trips, filters])
+  const years = useMemo(() => yearsIn(trips), [trips])
+  const setF = (patch: Partial<TripFilters>) => setFilters((f) => ({ ...f, ...patch }))
+  const toggleYear = (y: number) =>
+    setFilters((f) => {
+      const all = f.years.length ? f.years : []
+      return { ...f, years: all.includes(y) ? all.filter((x) => x !== y) : [...all, y] }
+    })
+  const selectVisible = (on: boolean) => setSelected((sel) => sel.map((x, i) => (visible[i] ? on : x)))
 
   // Nomes das cidades: só as coordenadas das paradas saem do aparelho, uma de cada vez.
   const wanted = useMemo(() => {
     const set = new Map<string, LngLat>()
     for (const c of clusters) set.set(key(c.coord), c.coord)
-    for (const tr of trips) for (const s of tr.stops) set.set(key(s.coord), s.coord)
+    trips.forEach((tr, i) => {
+      if (visible[i]) for (const s of tr.stops) set.set(key(s.coord), s.coord)
+    })
     return set
-  }, [clusters, trips])
+  }, [clusters, trips, visible])
 
   useEffect(() => {
     const todo = [...wanted].filter(([k]) => !(k in names))
@@ -100,7 +116,7 @@ export default function Import() {
   const confirm = async () => {
     const now = Date.now()
     for (let i = 0; i < trips.length; i++) {
-      if (!selected[i]) continue
+      if (!selected[i] || !visible[i]) continue
       const tr = trips[i]
       const trip: Trip = {
         id: newId(),
@@ -117,7 +133,8 @@ export default function Import() {
     go({ name: 'home' })
   }
 
-  const count = selected.filter(Boolean).length
+  const count = selected.filter((x, i) => x && visible[i]).length
+  const shown = visible.filter(Boolean).length
 
   return (
     <div className="screen">
@@ -183,17 +200,95 @@ export default function Import() {
               </select>
             </label>
             {naming && <p className="muted small">{t('import.naming', naming)}</p>}
+            <section className="card filters">
+              <button type="button" className="filters-head" aria-expanded={showFilters} onClick={() => setShowFilters((v) => !v)}>
+                <Icon name="filter" /> <strong>{t('import.filters')}</strong>
+                <span className="muted small">{t('import.filters.shown', { n: shown, total: trips.length })}</span>
+              </button>
+              {showFilters && (
+                <div className="filters-body">
+                  <div>
+                    <span className="field-label">{t('import.filters.away')}</span>
+                    <div className="chip-row">
+                      {AWAY_OPTIONS.map((km) => (
+                        <button key={km} type="button" className="chip" aria-pressed={awayKm === km} onClick={() => setAwayKm(km)}>
+                          {km.toLocaleString(locale)} km
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {years.length > 1 && (
+                    <div>
+                      <span className="field-label">{t('import.filters.years')}</span>
+                      <div className="chip-row">
+                        <button type="button" className="chip" aria-pressed={!filters.years.length} onClick={() => setF({ years: [] })}>
+                          {t('import.filters.all')}
+                        </button>
+                        {years.map(({ year, n }) => (
+                          <button key={year} type="button" className="chip" aria-pressed={filters.years.includes(year)} onClick={() => toggleYear(year)}>
+                            {year} <span className="muted">{n}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <div>
+                    <span className="field-label">{t('import.filters.days')}</span>
+                    <div className="chip-row">
+                      {DAYS_OPTIONS.map((d) => (
+                        <button key={d} type="button" className="chip" aria-pressed={filters.minDays === d} onClick={() => setF({ minDays: d })}>
+                          {d === 0 ? t('import.filters.transport.any') : t('import.filters.daysMin', { n: d })}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="field-label">{t('import.filters.transport')}</span>
+                    <div className="chip-row">
+                      {(['any', 'plane', 'ground'] as TransportFilter[]).map((k) => (
+                        <button key={k} type="button" className="chip" aria-pressed={filters.transport === k} onClick={() => setF({ transport: k })}>
+                          {t(`import.filters.transport.${k}`)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="field-label">{t('import.filters.stops')}</span>
+                    <div className="chip-row">
+                      {[1, 2, 3].map((n) => (
+                        <button key={n} type="button" className="chip" aria-pressed={filters.minStops === n} onClick={() => setF({ minStops: n })}>
+                          {n === 1 ? t('import.filters.transport.any') : t('import.filters.stopsMin', { n })}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
             {trips.length === 0 ? (
-              <p>{t('import.none', { km: AWAY_KM })}</p>
+              <p>{t('import.none', { km: awayKm })}</p>
             ) : (
               <>
-                <div>
-                  <h3>{t('import.found', { n: trips.length })}</h3>
-                  <p className="muted small">{t('import.select')}</p>
+                <div className="found-head">
+                  <div>
+                    <h3>{t('import.found', { n: shown })}</h3>
+                    <p className="muted small">{t('import.select')}</p>
+                  </div>
+                  <div className="row-gap">
+                    <button type="button" className="btn btn-small btn-ghost" onClick={() => selectVisible(true)}>
+                      {t('import.selectAll')}
+                    </button>
+                    <button type="button" className="btn btn-small btn-ghost" onClick={() => selectVisible(false)}>
+                      {t('import.selectNone')}
+                    </button>
+                  </div>
                 </div>
+                {shown === 0 && <p className="muted">{t('import.filters.empty')}</p>}
                 <ul className="found">
                   {trips.map((tr, i) => {
+                    if (!visible[i]) return null
                     const days = Math.max(1, Math.round((tr.end - tr.start) / 86_400_000))
+                    const km = home ? Math.round(farthestKm(tr, home)) : 0
                     return (
                       <li key={i} className="card">
                         <input
@@ -205,7 +300,7 @@ export default function Import() {
                         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
                           <strong>{tripTitle(tr)}</strong>
                           <span className="muted small">
-                            {formatDate(isoDay(tr.start), locale)} · {t('import.trip.days', { n: days })}
+                            {formatDate(isoDay(tr.start), locale)} · {t('import.trip.days', { n: days })} · {km.toLocaleString(locale)} km
                           </span>
                           <div className="cities" style={{ display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
                             {tr.stops.map((s, j) => (
@@ -230,7 +325,7 @@ export default function Import() {
                               </span>
                             ))}
                           </div>
-                          {i < trips.length - 1 && (
+                          {i < trips.length - 1 && visible[i + 1] && (
                             <button
                               className="btn btn-small btn-ghost"
                               style={{ alignSelf: 'flex-start' }}
