@@ -79,14 +79,15 @@ export default function ExportSheet({ trip, onClose }: { trip: Trip; onClose: ()
     <div className="sheet" role="dialog" aria-label={t('export.title')} style={{ gridTemplateRows: 'auto 1fr' }}>
       <header className="topbar">
         <button
-          className="btn btn-ghost btn-icon"
+          className="btn btn-ghost back-btn"
           onClick={() => {
             abortRef.current?.abort()
             onClose()
           }}
-          aria-label={t('common.close')}
+          aria-label={t('editor.back')}
         >
-          <Icon name="close" />
+          <Icon name="back" />
+          <span className="back-label">{t('editor.back')}</span>
         </button>
         <h2 style={{ fontSize: 18 }}>{t('export.title')}</h2>
       </header>

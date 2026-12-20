@@ -69,7 +69,7 @@ const pt: HelpContent = {
       icon: 'image',
       title: 'Fotos, vídeos e legendas',
       steps: [
-        'Cada parada aceita até 6 fotos ou vídeos. Vídeos longos são cortados em 10 segundos.',
+        'Cada parada aceita até 3 fotos ou 1 vídeo. Vídeos longos são cortados em 10 segundos.',
         'Eles aparecem no vídeo quando o veículo chega, antes de seguir viagem.',
         'Escreva uma legenda curta na parada, como "cume às 6h". Ela aparece no vídeo.',
         'Em Tempo parado, escolha Rápida, Normal ou Longa para cada lugar.',
@@ -186,7 +186,7 @@ const en: HelpContent = {
       icon: 'image',
       title: 'Photos, videos and captions',
       steps: [
-        'Each stop takes up to 6 photos or videos. Long videos are trimmed to 10 seconds.',
+        'Each stop takes up to 3 photos or 1 video. Long videos are trimmed to 10 seconds.',
         'They show when the vehicle arrives, before moving on.',
         'Write a short caption on the stop, like "summit at 6 am". It shows in the video.',
         'In time at stop, choose Quick, Normal or Long for each place.',
@@ -303,7 +303,7 @@ const es: HelpContent = {
       icon: 'image',
       title: 'Fotos, videos y leyendas',
       steps: [
-        'Cada parada acepta hasta 6 fotos o videos. Los videos largos se cortan a 10 segundos.',
+        'Cada parada acepta hasta 3 fotos o 1 video. Los videos largos se cortan a 10 segundos.',
         'Aparecen cuando llega el vehículo, antes de seguir.',
         'Escribe una leyenda corta, como "cumbre a las 6 a. m.". Aparece en el video.',
         'En Tiempo en el lugar, elige Rápida, Normal o Larga para cada lugar.',

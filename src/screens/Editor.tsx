@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
-import { galleryOf, MAX_MEDIA_PER_STOP, MAX_NOTE, newId, normalizeLegs, TRANSPORTS, type Stop, type StopMedia, type StopPause, type Transport, type Trip } from '../model/types'
+import { fitGallery, galleryHasRoom, galleryOf, MAX_PHOTOS_PER_STOP, MAX_NOTE, newId, normalizeLegs, TRANSPORTS, type Stop, type StopMedia, type StopPause, type Transport, type Trip } from '../model/types'
 import { deleteBlob, getBlob, getTrip, saveTrip } from '../storage/db'
 import { go, href } from '../router'
 import { distanceKm } from '../geo/geo'
@@ -238,22 +238,29 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
     const i = mediaTarget.current
     if (i < 0) return
     const stopId = trip.stops[i].id
-    const room = MAX_MEDIA_PER_STOP - galleryOf(trip.stops[i]).length
-    if (files.length > room) setToast(t('editor.stop.media.max', { n: MAX_MEDIA_PER_STOP }))
-    for (const file of files.slice(0, Math.max(0, room))) {
+    // Regra: até 3 fotos OU 1 vídeo por parada.
+    let current = galleryOf(trip.stops[i])
+    let refused = false
+    for (const file of files) {
+      const isVideo = file.type.startsWith('video/')
+      if (!galleryHasRoom(current) || (isVideo && current.length > 0)) {
+        refused = true
+        continue
+      }
       try {
         const { media, trimmed } = await ingestMedia(file)
+        current = fitGallery([...current, media])
+        const next = current
         update((tr) => ({
           ...tr,
-          stops: tr.stops.map((s) =>
-            s.id === stopId ? { ...s, gallery: [...galleryOf(s), media].slice(0, MAX_MEDIA_PER_STOP), media: undefined, date: s.date ?? media.takenAt } : s,
-          ),
+          stops: tr.stops.map((s) => (s.id === stopId ? { ...s, gallery: next, media: undefined, date: s.date ?? media.takenAt } : s)),
         }))
         if (trimmed) setToast(t('editor.stop.media.tooLong'))
       } catch {
         setToast(t('editor.stop.media.error'))
       }
     }
+    if (refused) setToast(t('editor.stop.media.max', { n: MAX_PHOTOS_PER_STOP }))
   }
 
   const removeMedia = (i: number, blobId: string) => {
@@ -273,8 +280,9 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
   return (
     <div className="editor">
       <header className="topbar">
-        <a className="btn btn-ghost btn-icon" href={href({ name: 'home' })} aria-label={t('editor.back')}>
+        <a className="btn btn-ghost back-btn" href={href({ name: 'home' })} aria-label={t('editor.back')}>
           <Icon name="back" />
+          <span className="back-label">{t('editor.back')}</span>
         </a>
         <input
           className="title-input"
@@ -430,7 +438,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                   {galleryOf(s).map((m) => (
                     <MediaThumb key={m.blobId} item={m} label={t('editor.stop.media.remove')} onRemove={() => removeMedia(i, m.blobId)} />
                   ))}
-                  {galleryOf(s).length < MAX_MEDIA_PER_STOP && (
+                  {galleryHasRoom(galleryOf(s)) && (
                     <button
                       type="button"
                       className={`media-add${galleryOf(s).length ? '' : ' wide'}`}

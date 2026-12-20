@@ -19,6 +19,8 @@ interface Stats {
   lastSeenDaily: { day: string; n: number }[]
   providers: { name: string; n: number }[]
   users: AdminUser[]
+  /** Pessoas cadastradas online agora (nome, foto). */
+  onlineUsers: AdminUser[]
   at: number
 }
 
@@ -55,6 +57,16 @@ async function loadStats(): Promise<Stats> {
   ])
   const ms = (v: unknown) => (v as { toMillis?: () => number } | undefined)?.toMillis?.()
   const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : undefined)
+  const toUser = (id: string, x: Record<string, unknown>): AdminUser => ({
+    uid: id,
+    name: str(x.name, 120),
+    email: str(x.email, 200),
+    photo: typeof x.photo === 'string' && x.photo.startsWith('https://') ? x.photo : undefined,
+    provider: str(x.provider, 40),
+    tripCount: typeof x.tripCount === 'number' ? x.tripCount : undefined,
+    createdAt: ms(x.createdAt),
+    lastSeen: ms(x.lastSeen),
+  })
   const userList: AdminUser[] = list.docs.map((d) => {
     const x = d.data()
     return {
@@ -80,6 +92,19 @@ async function loadStats(): Promise<Stats> {
     prov.set(p, (prov.get(p) ?? 0) + 1)
   }
   const online = onlineSnap.docs.map((d) => d.data() as { anon?: boolean })
+  // Quem está online e tem conta: busca o perfil (nome e foto) de cada um.
+  const byUid = new Map(userList.map((u) => [u.uid, u]))
+  const onlineIds = onlineSnap.docs.filter((d) => (d.data() as { anon?: boolean }).anon === false).map((d) => d.id)
+  const onlineUsers = (
+    await Promise.all(
+      onlineIds.slice(0, 60).map(async (id) => {
+        const known = byUid.get(id)
+        if (known) return known
+        const snap = await F.getDoc(F.doc(db, 'users', id)).catch(() => null)
+        return snap?.exists() ? toUser(id, snap.data()) : { uid: id }
+      }),
+    )
+  ).sort((a, b) => (a.name ?? a.email ?? '').localeCompare(b.name ?? b.email ?? ''))
   const byDay = new Map<string, number>()
   for (let i = 29; i >= 0; i--) byDay.set(new Date(now - i * DAY).toISOString().slice(0, 10), 0)
   for (const d of recent.docs) {
@@ -101,6 +126,7 @@ async function loadStats(): Promise<Stats> {
     lastSeenDaily: [...seen].map(([day, n]) => ({ day, n })),
     providers: [...prov].map(([name, n]) => ({ name, n })).sort((a, b) => b.n - a.n),
     users: userList,
+    onlineUsers,
     at: now,
   }
 }
@@ -197,8 +223,9 @@ export default function Admin() {
   return (
     <div className="screen">
       <header className="topbar">
-        <a className="btn btn-ghost btn-icon" href={href({ name: 'account' })} aria-label={t('editor.back')}>
+        <a className="btn btn-ghost back-btn" href={href({ name: 'account' })} aria-label={t('editor.back')}>
           <Icon name="back" />
+          <span className="back-label">{t('editor.back')}</span>
         </a>
         <h2 style={{ fontSize: 18 }}>{t('admin.title')}</h2>
         <span className="spacer" />
@@ -223,6 +250,30 @@ export default function Admin() {
                 <Stat label={t('admin.onlineAll')} value={stats.onlineAll} accent />
                 <Stat label={t('admin.onlineRegistered')} value={stats.onlineRegistered} />
                 <Stat label={t('admin.visitors24h')} value={stats.visitors24h} />
+              </div>
+              <div className="card online-now">
+                <h4>
+                  <span className="dot-online static" aria-hidden="true" /> {t('admin.onlineNames')}
+                </h4>
+                {stats.onlineUsers.length ? (
+                  <ul className="online-list">
+                    {stats.onlineUsers.map((u) => (
+                      <li key={u.uid} className="online-person">
+                        {u.photo ? (
+                          <img className="avatar sm" src={u.photo} alt="" referrerPolicy="no-referrer" />
+                        ) : (
+                          <span className="avatar sm ph">{(u.name || u.email || '?').slice(0, 1).toUpperCase()}</span>
+                        )}
+                        <span>{u.name || u.email || u.uid.slice(0, 8)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="muted small">{t('admin.onlineNone')}</p>
+                )}
+                {stats.onlineAll > stats.onlineRegistered && (
+                  <p className="muted small">{t('admin.onlineVisitors', { n: stats.onlineAll - stats.onlineRegistered })}</p>
+                )}
               </div>
             </section>
             <section>

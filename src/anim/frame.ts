@@ -1,6 +1,6 @@
 import { pointAt } from '../geo/geo'
 import type { LngLat, Transport } from '../model/types'
-import type { Timeline } from './timeline'
+import { END_CARD_AT, END_CARD_LEN, type Timeline } from './timeline'
 
 export interface Camera {
   center: LngLat
@@ -47,11 +47,26 @@ export interface FrameState {
   km: number
   /** Opacidade do resumo final. */
   summaryAlpha: number
+  /** 0..1: animação da marca no fim do vídeo (logo, nome e Every Second Counts). */
+  endCard: number
 }
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
 export const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2)
 const easeOut = (x: number) => 1 - (1 - x) ** 3
+/**
+ * Movimento do veículo: acelera no primeiro quinto, anda em velocidade constante
+ * e freia no último quinto. O pico fica só 25% acima da média (no easeInOut cúbico era 3x),
+ * então trechos curtos não dão aquele "tranco".
+ */
+export function cruise(x: number, a = 0.2): number {
+  const v = 1 / (1 - a)
+  if (x <= 0) return 0
+  if (x >= 1) return 1
+  if (x < a) return (0.5 * v * x * x) / a
+  if (x > 1 - a) return 1 - (0.5 * v * (1 - x) * (1 - x)) / a
+  return v * (x - a / 2)
+}
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u
 const lerpLL = (a: LngLat, b: LngLat, u: number): LngLat => [lerp(a[0], b[0], u), lerp(a[1], b[1], u)]
 
@@ -81,14 +96,14 @@ function vehicleExtras(line: Parameters<typeof pointAt>[0], transport: Transport
 /** Estado completo de um instante t. Função pura: a prévia e a exportação usam a mesma. */
 export function frameAt(tl: Timeline, tRaw: number): FrameState {
   const t = Math.max(0, Math.min(tl.duration, tRaw))
-  const legProgress = tl.legs.map((l) => (t >= l.end ? 1 : t <= l.start ? 0 : easeInOut((t - l.start) / (l.end - l.start))))
+  const legProgress = tl.legs.map((l) => (t >= l.end ? 1 : t <= l.start ? 0 : cruise((t - l.start) / (l.end - l.start))))
   let reached = 0
   tl.stops.forEach((s, i) => {
     if (t >= s.holdStart) reached = i + 1
   })
 
   const first = tl.stops[0]
-  if (!first) return { t, camera: { center: [0, 20], zoom: 1.2 }, legProgress, reached: 0, titleAlpha: 1, km: 0, summaryAlpha: 0 }
+  if (!first) return { t, camera: { center: [0, 20], zoom: 1.2 }, legProgress, reached: 0, titleAlpha: 1, km: 0, summaryAlpha: 0, endCard: 0 }
 
   let camera: Camera = { center: first.coord, zoom: first.zoom }
   let vehicle: FrameState['vehicle']
@@ -162,5 +177,6 @@ export function frameAt(tl: Timeline, tRaw: number): FrameState {
   const titleOut = clamp01((t - tl.outroStart - 0.8) / 0.6)
   const km = tl.legs.reduce((a, l, i) => a + l.pathKm * legProgress[i], 0)
   const summaryAlpha = t >= tl.outroStart ? easeOut(clamp01((t - tl.outroStart - 0.9) / 0.6)) : 0
-  return { t, camera, legProgress, vehicle, reached, focus, titleAlpha: Math.max(titleIn, titleOut), km, summaryAlpha }
+  const endCard = t >= tl.outroStart + END_CARD_AT ? clamp01((t - tl.outroStart - END_CARD_AT) / END_CARD_LEN) : 0
+  return { t, camera, legProgress, vehicle, reached, focus, titleAlpha: Math.max(titleIn, titleOut), km, summaryAlpha, endCard }
 }

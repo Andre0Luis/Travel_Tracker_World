@@ -31,8 +31,8 @@ Exemplo com barco (Lago Atitlán, Guatemala):
 
 - Carro, van, ônibus, bicicleta e a pé seguem a estrada ou trilha real (OpenStreetMap); avião faz a curva do grande círculo.
 - Relevo 3D: nas paradas de montanha a câmera inclina e gira em volta do pico.
-- Fotos e vídeos em cada parada aparecem antes de seguir viagem.
-- Exporta MP4 de 1080p até 2K, 30 ou 60 fps, em 9:16 ou 1:1.
+- Até 3 fotos ou 1 vídeo em cada parada, mostrados antes de seguir viagem.
+- Exporta MP4 de 1080p até 2K, 30 fps, em 9:16 ou 1:1.
 - Importa viagens da Linha do tempo do Google Maps (o arquivo fica no aparelho).
 - Conta opcional para guardar roteiros na nuvem.
 

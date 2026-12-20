@@ -93,3 +93,50 @@ describe('zoom nos lugares', () => {
     expect(peak(cc).zoom).toBeGreaterThan(peak(n).zoom)
   })
 })
+
+import { cruise } from '../anim/frame'
+
+describe('trechos curtos sem tranco', () => {
+  it('velocidade máxima fica perto da média', () => {
+    let peak = 0
+    for (let i = 1; i <= 100; i++) peak = Math.max(peak, (cruise(i / 100) - cruise((i - 1) / 100)) * 100)
+    expect(peak).toBeLessThan(1.3)
+    expect(cruise(0)).toBe(0)
+    expect(cruise(1)).toBe(1)
+    expect(cruise(0.5)).toBeCloseTo(0.5, 5)
+  })
+  it('no roteiro longo, trechos curtos continuam com tempo de sobra', () => {
+    const tl = buildTimeline(demoTrip('x'), { w: 1080, h: 1920 })
+    const short = tl.legs.filter((l) => l.km < 60)
+    expect(short.length).toBeGreaterThan(0)
+    for (const l of short) expect(l.end - l.start).toBeGreaterThanOrEqual(1.5)
+    expect(tl.duration).toBeLessThanOrEqual(90.01)
+  })
+  it('o vídeo termina com a marca se montando', () => {
+    const tl = buildTimeline(demoTrip('x'), { w: 1080, h: 1920 })
+    expect(frameAt(tl, tl.duration - 0.01).endCard).toBeGreaterThan(0.99)
+    expect(frameAt(tl, tl.outroStart + 1).endCard).toBe(0)
+  })
+})
+
+import { aiPrompt } from '../screens/CreateFromLink'
+import { parseMagicLink } from '../model/magicLink'
+import { fitGallery, galleryHasRoom, type StopMedia } from '../model/types'
+describe('criar com IA e limite de mídia', () => {
+  it('o pedido leva o formato do link e o exemplo funciona', () => {
+    const p = aiPrompt('Fui ao Pico Paraná', 'https://x.app/', 'pt')
+    expect(p).toContain('Viagem: Fui ao Pico Paraná')
+    expect(p).toContain('https://x.app/#/criar?titulo=')
+    const ex = p.match(/Example: \S+#\/criar\?(\S+)/)![1]
+    expect(parseMagicLink(ex)!.stops.length).toBe(3)
+  })
+  it('3 fotos ou 1 vídeo', () => {
+    const ph = (n: number): StopMedia => ({ blobId: 'p' + n, kind: 'photo', mime: 'image/jpeg' })
+    const vd: StopMedia = { blobId: 'v', kind: 'video', mime: 'video/mp4' }
+    expect(fitGallery([ph(1), ph(2), ph(3), ph(4)]).length).toBe(3)
+    expect(fitGallery([ph(1), vd, ph(2)])).toEqual([vd])
+    expect(galleryHasRoom([ph(1), ph(2)])).toBe(true)
+    expect(galleryHasRoom([vd])).toBe(false)
+    expect(galleryHasRoom([ph(1), ph(2), ph(3)])).toBe(false)
+  })
+})

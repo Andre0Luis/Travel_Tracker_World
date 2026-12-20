@@ -40,6 +40,7 @@ const PATHS: Record<string, string> = {
   filter: 'M3 5h18l-7 8v6l-4-2v-4z',
   chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   logout: 'M15 4h4v16h-4M10 17l5-5-5-5M15 12H3',
+  sparkles: 'M12 3l1.8 4.6L18.5 9.5l-4.7 1.9L12 16l-1.8-4.6L5.5 9.5l4.7-1.9zM19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z',
   external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
 }
 

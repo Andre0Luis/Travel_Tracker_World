@@ -602,6 +602,186 @@ function drawSummary(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState
 }
 
 /** Desenha tudo que fica por cima do mapa. Usado pela prévia e pela exportação. */
+// ---------- Final: a marca se monta na tela ----------
+
+type Pt = [number, number]
+const cubicPts = (p0: Pt, p1: Pt, p2: Pt, p3: Pt, n: number): Pt[] =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n
+    const u = 1 - t
+    return [
+      u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0],
+      u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
+    ]
+  })
+const quadPts = (p0: Pt, p1: Pt, p2: Pt, n: number): Pt[] =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n
+    const u = 1 - t
+    return [u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0], u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]]
+  })
+// Mesmo desenho do símbolo (simbolo.svg, 120×136): arco tracejado, sol, ponto, avião e pino.
+const ARC1: Pt[] = [...cubicPts([12, 78], [14, 52], [30, 34], [54, 33], 40), [80, 33]]
+const ARC2: Pt[] = [[54, 44], [54, 102], ...quadPts([54, 102], [54, 124], [74, 124], 20).slice(1)]
+const PLANE =
+  'M14,0 C14,-2 12,-2.6 10,-2.6 L3,-2.6 L-4,-12 L-8,-12 L-3,-2.6 L-9,-2.6 L-12,-6.5 L-14.5,-6.5 L-12.5,0 L-14.5,6.5 L-12,6.5 L-9,2.6 L-3,2.6 L-8,12 L-4,12 L3,2.6 L10,2.6 C12,2.6 14,2 14,0 Z'
+const PIN = 'M0,0 C-7,-9 -12,-14 -12,-21 A12,12 0 1 1 12,-21 C12,-14 7,-9 0,0 Z'
+let planePath: Path2D | undefined
+let pinPath: Path2D | undefined
+
+function strokePartial(ctx: CanvasRenderingContext2D, pts: Pt[], f: number) {
+  if (f <= 0) return
+  const lens = [0]
+  for (let i = 1; i < pts.length; i++) lens.push(lens[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+  const target = lens[lens.length - 1] * Math.min(1, f)
+  ctx.beginPath()
+  ctx.moveTo(pts[0][0], pts[0][1])
+  for (let i = 1; i < pts.length; i++) {
+    if (lens[i] <= target) ctx.lineTo(pts[i][0], pts[i][1])
+    else {
+      const k = (target - lens[i - 1]) / (lens[i] - lens[i - 1])
+      ctx.lineTo(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k)
+      break
+    }
+  }
+  ctx.stroke()
+}
+
+const span = (p: number, a: number, b: number) => Math.max(0, Math.min(1, (p - a) / (b - a)))
+
+export function drawEndCard(ctx: CanvasRenderingContext2D, p: number, env: OverlayEnv, unit: number) {
+  if (p <= 0) return
+  const { w, h } = env
+  planePath ??= new Path2D(PLANE)
+  pinPath ??= new Path2D(PIN)
+  ctx.save()
+  // Fundo azul-marinho cobrindo o mapa.
+  ctx.globalAlpha = easeOutCubic(span(p, 0, 0.14))
+  const g = ctx.createRadialGradient(w / 2, h * 0.42, 0, w / 2, h * 0.42, Math.max(w, h) * 0.75)
+  g.addColorStop(0, '#1d2d52')
+  g.addColorStop(1, INK)
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, w, h)
+  ctx.globalAlpha = 1
+
+  // Símbolo, centralizado um pouco acima do meio.
+  const square = w / h > 0.8
+  const size = (square ? h * 0.34 : Math.min(w * 0.42, h * 0.26)) / 136
+  const ox = w / 2 - 60 * size
+  const oy = (square ? h * 0.36 : h * 0.4) - 68 * size - (square ? h * 0.06 : h * 0.03)
+  ctx.save()
+  ctx.translate(ox, oy)
+  ctx.scale(size, size)
+  ctx.lineCap = 'round'
+  // Sol
+  const sun = easeOutBack(span(p, 0.1, 0.28))
+  if (sun > 0) {
+    ctx.beginPath()
+    ctx.arc(97, 24, 17 * sun, 0, Math.PI * 2)
+    ctx.fillStyle = SUN
+    ctx.fill()
+  }
+  // Ponto de partida
+  const dot = easeOutBack(span(p, 0.14, 0.3))
+  if (dot > 0) {
+    ctx.beginPath()
+    ctx.arc(12, 80, 7.5 * dot, 0, Math.PI * 2)
+    ctx.fillStyle = OCEAN
+    ctx.fill()
+  }
+  // Arcos tracejados se desenhando
+  ctx.strokeStyle = '#F25C2A'
+  ctx.lineWidth = 4.5
+  ctx.setLineDash([7, 7])
+  strokePartial(ctx, ARC1, easeInOutQuad(span(p, 0.2, 0.46)))
+  strokePartial(ctx, ARC2, easeInOutQuad(span(p, 0.48, 0.66)))
+  ctx.setLineDash([])
+  // Avião voa até o lugar dele no fim do primeiro arco
+  const fly = span(p, 0.3, 0.5)
+  if (fly > 0) {
+    const e = easeOutCubic(fly)
+    const x = 40 + (90 - 40) * e
+    const y = 52 + (38 - 52) * e
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(((28 - 20 * (1 - e)) * Math.PI) / 180)
+    ctx.scale(1.4, 1.4)
+    ctx.globalAlpha = Math.min(1, fly * 3)
+    ctx.fillStyle = '#F25C2A'
+    ctx.fill(planePath)
+    ctx.restore()
+  }
+  // Pino cai no fim do segundo arco
+  const pin = span(p, 0.62, 0.76)
+  if (pin > 0) {
+    const drop = easeOutBounce(pin)
+    ctx.save()
+    ctx.translate(92, 128 - (1 - drop) * 40)
+    ctx.globalAlpha = Math.min(1, pin * 4)
+    ctx.fillStyle = '#F25C2A'
+    ctx.fill(pinPath)
+    ctx.beginPath()
+    ctx.arc(0, -21, 4.5, 0, Math.PI * 2)
+    ctx.fillStyle = '#FBF8F3'
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.restore()
+
+  // Nome do app
+  const nameA = easeOutCubic(span(p, 0.6, 0.78))
+  const textY = oy + 136 * size + unit * (square ? 6 : 8)
+  if (nameA > 0) {
+    ctx.globalAlpha = nameA
+    ctx.fillStyle = '#FFFFFF'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `800 ${unit * 6.2}px 'Plus Jakarta Sans', sans-serif`
+    ctx.fillText('Travel Tracker World', w / 2, textY + (1 - nameA) * unit * 3, w * 0.9)
+  }
+  // Assinatura, letra por letra
+  const tag = 'EVERY SECOND COUNTS'
+  const tagP = span(p, 0.74, 0.94)
+  if (tagP > 0) {
+    ctx.font = `700 ${unit * 2.6}px Inter, sans-serif`
+    ctx.textBaseline = 'middle'
+    ctx.textAlign = 'left'
+    const spacing = unit * 0.7
+    const widths = [...tag].map((c) => ctx.measureText(c).width + spacing)
+    const total = widths.reduce((a, b) => a + b, 0) - spacing
+    let x = w / 2 - total / 2
+    const y = textY + unit * 7
+    const shown = tagP * tag.length
+    ;[...tag].forEach((c, i) => {
+      const a = Math.max(0, Math.min(1, shown - i))
+      if (a > 0) {
+        ctx.globalAlpha = a
+        ctx.fillStyle = SUN
+        ctx.fillText(c, x, y + (1 - a) * unit)
+      }
+      x += widths[i]
+    })
+    // Traço embaixo
+    ctx.globalAlpha = easeOutCubic(span(p, 0.88, 1))
+    ctx.fillStyle = '#F25C2A'
+    const lw = total * easeOutCubic(span(p, 0.88, 1))
+    roundRect(ctx, w / 2 - lw / 2, y + unit * 3, lw, unit * 0.5, unit * 0.25)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+const easeOutCubic = (x: number) => 1 - (1 - x) ** 3
+const easeInOutQuad = (x: number) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2)
+function easeOutBounce(x: number): number {
+  const n1 = 7.5625
+  const d1 = 2.75
+  if (x < 1 / d1) return n1 * x * x
+  if (x < 2 / d1) return n1 * (x -= 1.5 / d1) * x + 0.75
+  if (x < 2.5 / d1) return n1 * (x -= 2.25 / d1) * x + 0.9375
+  return n1 * (x -= 2.625 / d1) * x + 0.984375
+}
+
 export function drawOverlay(ctx: CanvasRenderingContext2D, tl: Timeline, st: FrameState, env: OverlayEnv) {
   // Unidade relativa ao lado menor: o mesmo desenho em qualquer resolução.
   const unit = Math.min(env.w, env.h) / 100
@@ -612,5 +792,6 @@ export function drawOverlay(ctx: CanvasRenderingContext2D, tl: Timeline, st: Fra
   drawTitle(ctx, tl, st, env, unit)
   drawOdometer(ctx, tl, st, env, unit)
   drawSummary(ctx, tl, st, env, unit)
-  drawWatermark(ctx, env, unit)
+  if (st.endCard < 1) drawWatermark(ctx, env, unit)
+  drawEndCard(ctx, st.endCard, env, unit)
 }
