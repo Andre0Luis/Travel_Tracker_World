@@ -43,6 +43,10 @@ export interface FrameState {
   }
   /** Opacidade do título. */
   titleAlpha: number
+  /** Km percorridos até agora (odômetro). */
+  km: number
+  /** Opacidade do resumo final. */
+  summaryAlpha: number
 }
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x))
@@ -84,7 +88,7 @@ export function frameAt(tl: Timeline, tRaw: number): FrameState {
   })
 
   const first = tl.stops[0]
-  if (!first) return { t, camera: { center: [0, 20], zoom: 1.2 }, legProgress, reached: 0, titleAlpha: 1 }
+  if (!first) return { t, camera: { center: [0, 20], zoom: 1.2 }, legProgress, reached: 0, titleAlpha: 1, km: 0, summaryAlpha: 0 }
 
   let camera: Camera = { center: first.coord, zoom: first.zoom }
   let vehicle: FrameState['vehicle']
@@ -148,5 +152,7 @@ export function frameAt(tl: Timeline, tRaw: number): FrameState {
 
   const titleIn = 1 - clamp01((t - 1.2) / 0.5)
   const titleOut = clamp01((t - tl.outroStart - 0.8) / 0.6)
-  return { t, camera, legProgress, vehicle, reached, focus, titleAlpha: Math.max(titleIn, titleOut) }
+  const km = tl.legs.reduce((a, l, i) => a + l.pathKm * legProgress[i], 0)
+  const summaryAlpha = t >= tl.outroStart ? easeOut(clamp01((t - tl.outroStart - 0.9) / 0.6)) : 0
+  return { t, camera, legProgress, vehicle, reached, focus, titleAlpha: Math.max(titleIn, titleOut), km, summaryAlpha }
 }

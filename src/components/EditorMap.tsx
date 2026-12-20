@@ -78,7 +78,7 @@ export function EditorMap({ trip }: { trip: Trip }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const key = JSON.stringify([trip.stops.map((s) => s.coord), trip.legs.map((l) => l.transport)])
+  const key = JSON.stringify([trip.stops.map((s) => s.coord), trip.legs.map((l) => [l.transport, l.straight, l.route?.key])])
   useEffect(() => {
     const map = mapRef.current
     if (!map) return

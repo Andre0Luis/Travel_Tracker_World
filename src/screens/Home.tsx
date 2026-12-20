@@ -9,6 +9,8 @@ import { TripThumb } from '../components/TripThumb'
 import { formatDate } from '../anim/overlay'
 import { SiteFooter } from '../components/SiteFooter'
 import { DEMO_ID, demoTrip } from '../model/demo'
+import { buildMagicLink } from '../model/magicLink'
+import { InstallButton } from '../components/InstallButton'
 import { useAuth } from '../cloud/auth'
 import { distanceKm } from '../geo/geo'
 
@@ -107,6 +109,46 @@ export default function Home() {
     await saveTrip(trip)
     closeWelcome()
     go({ name: 'editor', id: trip.id, sheet: 'preview' })
+  }
+
+  // Link mágico com as paradas (sem fotos): o amigo abre e a viagem aparece pronta.
+  const shareLink = async (trip: Trip) => {
+    const base = location.origin + location.pathname
+    const url = buildMagicLink(base, {
+      title: trip.title,
+      stops: trip.stops.map((s, i) => ({
+        name: s.name,
+        coord: s.coord,
+        transport: i ? trip.legs[i - 1]?.transport : undefined,
+        mountain: s.kind === 'mountain',
+        altitude: s.altitude,
+        date: s.date,
+      })),
+    })
+    try {
+      if (navigator.share) await navigator.share({ title: trip.title, url })
+      else {
+        await navigator.clipboard.writeText(url)
+        setToast(t('home.shareLink.copied'))
+      }
+    } catch {
+      /* cancelado */
+    }
+  }
+
+  const poster = async (trip: Trip) => {
+    setToast(t('home.poster.making'))
+    const { tripPoster } = await import('../map/snapshot')
+    const blob = await tripPoster(trip, locale).catch(() => undefined)
+    if (!blob) return setToast(t('home.poster.error'))
+    const file = new File([blob], `${trip.title.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 40) || 'roteiro'}.png`, { type: 'image/png' })
+    try {
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: trip.title })
+      else download(file, file.name)
+    } catch {
+      download(file, file.name)
+    }
+    setToast(undefined)
   }
 
   const duplicate = async (trip: Trip) => {
@@ -274,6 +316,17 @@ export default function Home() {
           </section>
         )}
 
+        {trips && trips.length > 0 && (
+          <nav className="explore" aria-label={t('home.explore')}>
+            <a className="chip" href={href({ name: 'worldmap' })}>
+              <Icon name="globe" /> {t('worldmap.title')}
+            </a>
+            <a className="chip" href={href({ name: 'peaks' })}>
+              <Icon name="mountain" /> {t('peaks.title')}
+            </a>
+            <InstallButton />
+          </nav>
+        )}
         {trips && trips.length > 0 && <h2 className="section-title">{t('home.list')}</h2>}
         {trips && trips.length > 0 && (
           <section className="trip-grid">
@@ -305,8 +358,14 @@ export default function Home() {
                     <a className="btn btn-small" href={href({ name: 'editor', id: trip.id })}>
                       <Icon name="edit" /> {t('home.edit')}
                     </a>
-                    <button className="btn btn-small btn-ghost" onClick={() => duplicate(trip)}>
-                      <Icon name="copy" /> {t('home.duplicate')}
+                    <button className="btn btn-small btn-ghost" onClick={() => duplicate(trip)} aria-label={t('home.duplicate')} title={t('home.duplicate')}>
+                      <Icon name="copy" />
+                    </button>
+                    <button className="btn btn-small btn-ghost" onClick={() => shareLink(trip)} aria-label={t('home.shareLink')} title={t('home.shareLink')}>
+                      <Icon name="share" />
+                    </button>
+                    <button className="btn btn-small btn-ghost" onClick={() => poster(trip)} aria-label={t('home.poster')} title={t('home.poster')}>
+                      <Icon name="image" />
                     </button>
                     <span className="spacer" style={{ flex: 1 }} />
                     <button className="btn btn-small btn-ghost btn-danger btn-icon" onClick={() => remove(trip)} aria-label={t('home.delete')} title={t('home.delete')}>

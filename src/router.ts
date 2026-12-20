@@ -6,10 +6,19 @@ export type Route =
   | { name: 'about' }
   | { name: 'account' }
   | { name: 'admin' }
+  | { name: 'create'; query: string }
+  | { name: 'peaks' }
+  | { name: 'worldmap' }
   | { name: 'editor'; id: string; sheet?: 'preview' | 'export' }
 
 export function parseHash(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
+  const raw = hash.replace(/^#\/?/, '')
+  const qi = raw.indexOf('?')
+  const path = qi >= 0 ? raw.slice(0, qi) : raw
+  const parts = path.split('/').filter(Boolean)
+  if (parts[0] === 'criar' || parts[0] === 'create') return { name: 'create', query: qi >= 0 ? raw.slice(qi + 1) : '' }
+  if (parts[0] === 'peaks') return { name: 'peaks' }
+  if (parts[0] === 'map') return { name: 'worldmap' }
   if (parts[0] === 'import') return { name: 'import' }
   if (parts[0] === 'about') return { name: 'about' }
   if (parts[0] === 'account') return { name: 'account' }
@@ -33,6 +42,12 @@ export function href(r: Route): string {
       return '#/account'
     case 'admin':
       return '#/admin'
+    case 'create':
+      return `#/criar${r.query ? '?' + r.query : ''}`
+    case 'peaks':
+      return '#/peaks'
+    case 'worldmap':
+      return '#/map'
     case 'editor':
       return `#/trip/${encodeURIComponent(r.id)}${r.sheet ? '/' + r.sheet : ''}`
   }

@@ -164,10 +164,34 @@ export function Player({ trip }: { trip: Trip }) {
   }, [size.w, size.h, sprites, watermarks, trip.style.routeColor, styleDef.dark, locale, mediaVersion])
 
   const duration = tl?.duration ?? 0
+  // Atalhos: espaço toca/pausa, setas pulam 2 s, R recomeça.
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && (el as HTMLInputElement).type !== 'range') return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      const dur = tlRef.current?.duration ?? 0
+      if (e.key === ' ' || e.key === 'k') {
+        e.preventDefault()
+        setPlaying((p) => !p)
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault()
+        timeRef.current = Math.max(0, Math.min(dur, timeRef.current + (e.key === 'ArrowRight' ? 2 : -2)))
+        setTime(timeRef.current)
+      } else if (e.key === 'r' || e.key === 'R' || e.key === 'Home') {
+        timeRef.current = 0
+        setTime(0)
+        setPlaying(true)
+      }
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+
   return (
     <>
       <div className="stage-wrap" ref={wrapRef}>
-        <div className="stage" style={{ width: size.w, height: size.h }}>
+        <div className="stage" style={{ width: size.w, height: size.h }} onClick={() => setPlaying((p) => !p)} title={t('preview.shortcuts')}>
           <div className="map-layer" ref={mapEl} />
           <canvas ref={canvasRef} />
         </div>

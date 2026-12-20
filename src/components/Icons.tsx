@@ -26,6 +26,7 @@ const PATHS: Record<string, string> = {
   play: 'M7 4v16l13-8z',
   pause: 'M7 4h4v16H7zM14 4h4v16h-4z',
   restart: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5',
+  calendar: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
   image: 'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 9.5a1.5 1.5 0 1 0 0-.01',
   download: 'M12 3v12M7 10l5 5 5-5M4 20h16',
   share: 'M12 3v13M7 8l5-5 5 5M5 14v6h14v-6',

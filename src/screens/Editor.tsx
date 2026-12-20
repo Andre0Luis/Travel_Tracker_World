@@ -255,6 +255,38 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
       <section className="panel">
         <SearchBox onPick={addPlace} />
         {trip.stops.length === 0 && <p className="hint">{t('editor.stops.empty')}</p>}
+        {trip.stops.length > 2 && (
+          <div className="stop-tools">
+            <button
+              className="chip"
+              disabled={trip.stops.filter((s) => s.date).length < 2}
+              onClick={() =>
+                update((tr) => {
+                  // Ordena as paradas pela data (as sem data ficam onde estão em relação às vizinhas) e leva o transporte junto.
+                  const pairs = tr.stops.map((s, i) => ({ s, leg: i ? tr.legs[i - 1] : undefined, i }))
+                  const sorted = [...pairs].sort((a, b) => (a.s.date && b.s.date ? a.s.date.localeCompare(b.s.date) : 0) || a.i - b.i)
+                  const stops = sorted.map((p) => p.s)
+                  const legs = sorted.slice(1).map((p) => ({ transport: p.leg?.transport ?? 'car' }))
+                  return { ...tr, stops, legs: normalizeLegs(stops, legs) }
+                })
+              }
+            >
+              <Icon name="calendar" /> {t('editor.tools.sortDate')}
+            </button>
+            <button
+              className="chip"
+              onClick={() =>
+                update((tr) => {
+                  const stops = [...tr.stops].reverse()
+                  const legs = [...tr.legs].reverse().map((l) => ({ transport: l.transport, straight: l.straight }))
+                  return { ...tr, stops, legs: normalizeLegs(stops, legs) }
+                })
+              }
+            >
+              <Icon name="restart" /> {t('editor.tools.reverse')}
+            </button>
+          </div>
+        )}
         <ol className="stops">
           {trip.stops.map((s, i) => (
             <li key={s.id}>

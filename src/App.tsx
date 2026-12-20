@@ -8,6 +8,9 @@ const Import = lazy(() => import('./screens/Import'))
 const About = lazy(() => import('./screens/About'))
 const Account = lazy(() => import('./screens/Account'))
 const Admin = lazy(() => import('./screens/Admin'))
+const CreateFromLink = lazy(() => import('./screens/CreateFromLink'))
+const Peaks = lazy(() => import('./screens/Peaks'))
+const WorldMap = lazy(() => import('./screens/WorldMap'))
 
 function useOnline() {
   const [online, setOnline] = useState(navigator.onLine)
@@ -39,6 +42,9 @@ export default function App() {
         {route.name === 'about' && <About />}
         {route.name === 'account' && <Account />}
         {route.name === 'admin' && <Admin />}
+        {route.name === 'create' && <CreateFromLink query={route.query} />}
+        {route.name === 'peaks' && <Peaks />}
+        {route.name === 'worldmap' && <WorldMap />}
         {route.name === 'editor' && <Editor key={route.id} id={route.id} sheet={route.sheet} />}
       </Suspense>
     </>

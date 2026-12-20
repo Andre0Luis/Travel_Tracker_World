@@ -1476,3 +1476,133 @@ button.link {
 .online-label {
   color: #16a34a;
 }
+.link-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: var(--radius-lg);
+}
+.link-stops {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 10px;
+}
+.link-stops li svg {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  color: var(--route-strong);
+}
+.peak-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+  display: grid;
+  gap: 10px;
+}
+.peak {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+}
+.peak .rank {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--route);
+  color: #fff;
+  font-weight: 800;
+}
+.peak .info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.peak .alt {
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: var(--route-strong);
+}
+.alt-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.alt-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ocean), var(--route));
+}
+.worldmap {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+.worldmap-map {
+  flex: 1;
+  min-height: 300px;
+}
+.explore {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -8px 0 16px;
+}
+.explore .chip {
+  min-height: 40px;
+  text-decoration: none;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.explore .chip svg {
+  width: 18px;
+  height: 18px;
+}
+.stop-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+.stop-tools .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+}
+.stop-tools .chip svg {
+  width: 16px;
+  height: 16px;
+}
+.stop-tools .chip:disabled {
+  opacity: 0.5;
+}
+.ad-slot {
+  max-width: 728px;
+  margin: 0 auto 16px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  padding: 6px 8px 8px;
+  overflow: hidden;
+  max-height: 120px;
+}
+.ad-label {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}

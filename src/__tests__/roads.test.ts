@@ -78,3 +78,20 @@ describe('vulcão no exemplo', () => {
     expect(d.stops[i].altitude).toBe(3763)
   })
 })
+
+import { buildMagicLink, parseMagicLink } from '../model/magicLink'
+describe('link mágico', () => {
+  it('lê paradas, transporte, montanha, data e coordenadas', () => {
+    const r = parseMagicLink('titulo=Teste&p=Lisboa@38.72,-9.14&p=Pico%20Paran%C3%A1%5E1877~car%232026-04-18&p=%3Cscript%3EPorto~train')!
+    expect(r.title).toBe('Teste')
+    expect(r.stops[0]).toEqual({ name: 'Lisboa', coord: [-9.14, 38.72] })
+    expect(r.stops[1]).toMatchObject({ name: 'Pico Paraná', mountain: true, altitude: 1877, transport: 'car', date: '2026-04-18' })
+    expect(r.stops[2].name).toBe('scriptPorto')
+    expect(r.stops[2].transport).toBe('train')
+  })
+  it('ida e volta pelo construtor', () => {
+    const t = { title: 'X', stops: [{ name: 'A', coord: [1, 2] as [number, number] }, { name: 'B', transport: 'bus' as const, mountain: true }] }
+    const url = buildMagicLink('https://x.app/', t)
+    expect(parseMagicLink(url.split('#/criar?')[1])).toEqual(t)
+  })
+})
