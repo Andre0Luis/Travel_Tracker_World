@@ -56,7 +56,7 @@ export function legTransport(moves: Move[], from: number, to: number, km: number
   return km > 700 ? 'plane' : 'car'
 }
 
-export function detectTrips(data: TimelineData, home: LngLat): DetectedTrip[] {
+export function detectTrips(data: TimelineData, home: LngLat, awayKm = AWAY_KM): DetectedTrip[] {
   const visits = data.visits.filter((v) => v.end - v.start >= MIN_VISIT_MS).sort((a, b) => a.start - b.start)
   const trips: DetectedTrip[] = []
   let current: DetectedStop[] | null = null
@@ -78,7 +78,7 @@ export function detectTrips(data: TimelineData, home: LngLat): DetectedTrip[] {
   }
 
   for (const v of visits) {
-    const away = distanceKm(v.coord, home) > AWAY_KM
+    const away = distanceKm(v.coord, home) > awayKm
     if (!away) {
       if (current) close(v.start)
       lastHomeEnd = v.end

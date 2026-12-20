@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useI18n } from '../i18n'
-import { newId, normalizeLegs, TRANSPORTS, type Stop, type Transport, type Trip } from '../model/types'
+import { galleryOf, MAX_MEDIA_PER_STOP, newId, normalizeLegs, TRANSPORTS, type Stop, type StopMedia, type Transport, type Trip } from '../model/types'
 import { deleteBlob, getBlob, getTrip, saveTrip } from '../storage/db'
 import { go, href } from '../router'
 import { distanceKm } from '../geo/geo'
-import { searchPlaces, type Place } from '../geo/search'
+import { elevationOf, searchPlaces, type Place } from '../geo/search'
 import { EditorMap } from '../components/EditorMap'
 import { Icon, TransportIcon } from '../components/Icons'
 import { ingestMedia } from '../storage/mediaIngest'
@@ -82,23 +82,30 @@ function SearchBox({ onPick }: { onPick: (p: Place) => void }) {
   )
 }
 
-function MediaThumb({ stop }: { stop: Stop }) {
+function MediaThumb({ item, onRemove, label }: { item: StopMedia; onRemove: () => void; label: string }) {
   const [url, setUrl] = useState<string>()
   useEffect(() => {
-    if (!stop.media) return
     let u: string | undefined
-    getBlob(stop.media.blobId).then((b) => {
+    getBlob(item.blobId).then((b) => {
       if (b) setUrl((u = URL.createObjectURL(b)))
     })
     return () => {
       if (u) URL.revokeObjectURL(u)
     }
-  }, [stop.media])
-  if (!stop.media || !url) return null
-  return stop.media.kind === 'photo' ? (
-    <img className="media-thumb" src={url} alt="" />
-  ) : (
-    <video className="media-thumb" src={url} muted playsInline loop autoPlay />
+  }, [item.blobId])
+  return (
+    <div className="media-thumb">
+      {url &&
+        (item.kind === 'photo' ? (
+          <img src={url} alt="" />
+        ) : (
+          <video src={url} muted playsInline loop autoPlay />
+        ))}
+      {item.kind === 'video' && <span className="badge-video" aria-hidden="true">▶</span>}
+      <button type="button" className="remove" onClick={onRemove} aria-label={label}>
+        ×
+      </button>
+    </div>
   )
 }
 
@@ -145,8 +152,22 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
     update((tr) => ({ ...tr, stops, legs: normalizeLegs(stops, legs, legs[legs.length - 1]?.transport ?? 'plane') }))
 
   const addPlace = (p: Place) => {
-    const stop: Stop = { id: newId(), name: p.name, detail: p.detail, coord: p.coord }
-    setStops([...trip.stops, stop])
+    const stop: Stop = { id: newId(), name: p.name, detail: p.detail, coord: p.coord, kind: p.kind }
+    const prev = trip.stops[trip.stops.length - 1]
+    // Primeiro palpite de transporte pela distância; o usuário troca no seletor.
+    const guess: Transport = !prev ? 'plane' : distanceKm(prev.coord, p.coord) > 700 ? 'plane' : 'car'
+    setStops([...trip.stops, stop], prev ? [...trip.legs, { transport: guess }] : trip.legs)
+    if (p.kind === 'mountain') fillAltitude(stop.id, p.coord)
+  }
+
+  // Busca a altitude do pico sem travar a tela; o usuário pode corrigir depois.
+  const fillAltitude = (stopId: string, coord: Stop['coord']) => {
+    elevationOf(coord)
+      .then((alt) => {
+        if (alt === undefined) return
+        update((tr) => ({ ...tr, stops: tr.stops.map((s) => (s.id === stopId && s.altitude === undefined ? { ...s, altitude: alt } : s)) }))
+      })
+      .catch(() => {})
   }
 
   const move = (from: number, to: number) => {
@@ -159,7 +180,7 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
 
   const removeStop = (i: number) => {
     const s = trip.stops[i]
-    if (s.media) deleteBlob(s.media.blobId)
+    for (const m of galleryOf(s)) deleteBlob(m.blobId)
     const legs = [...trip.legs]
     legs.splice(Math.min(i, legs.length - 1), 1)
     setStops(
@@ -174,18 +195,38 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
   const setTransport = (i: number, transport: Transport) =>
     update((tr) => ({ ...tr, legs: tr.legs.map((l, j) => (j === i ? { ...l, transport } : l)) }))
 
-  const onMediaFile = async (file: File) => {
+  const onMediaFiles = async (files: File[]) => {
     const i = mediaTarget.current
     if (i < 0) return
-    try {
-      const old = trip.stops[i].media
-      const { media, trimmed } = await ingestMedia(file)
-      if (old) deleteBlob(old.blobId)
-      patchStop(i, { media, date: trip.stops[i].date ?? media.takenAt })
-      if (trimmed) setToast(t('editor.stop.media.tooLong'))
-    } catch {
-      setToast(t('editor.stop.media.error'))
+    const stopId = trip.stops[i].id
+    const room = MAX_MEDIA_PER_STOP - galleryOf(trip.stops[i]).length
+    if (files.length > room) setToast(t('editor.stop.media.max', { n: MAX_MEDIA_PER_STOP }))
+    for (const file of files.slice(0, Math.max(0, room))) {
+      try {
+        const { media, trimmed } = await ingestMedia(file)
+        update((tr) => ({
+          ...tr,
+          stops: tr.stops.map((s) =>
+            s.id === stopId ? { ...s, gallery: [...galleryOf(s), media].slice(0, MAX_MEDIA_PER_STOP), media: undefined, date: s.date ?? media.takenAt } : s,
+          ),
+        }))
+        if (trimmed) setToast(t('editor.stop.media.tooLong'))
+      } catch {
+        setToast(t('editor.stop.media.error'))
+      }
     }
+  }
+
+  const removeMedia = (i: number, blobId: string) => {
+    deleteBlob(blobId)
+    patchStop(i, { gallery: galleryOf(trip.stops[i]).filter((m) => m.blobId !== blobId), media: undefined })
+  }
+
+  const toggleMountain = (i: number) => {
+    const s = trip.stops[i]
+    const mountain = s.kind !== 'mountain'
+    patchStop(i, { kind: mountain ? 'mountain' : 'city' })
+    if (mountain && s.altitude === undefined) fillAltitude(s.id, s.coord)
   }
 
   const canPreview = trip.stops.length >= 2
@@ -260,36 +301,49 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
                     <span className="sr-only">{t('editor.stop.date')}</span>
                     <input type="date" value={s.date ?? ''} onChange={(e) => patchStop(i, { date: e.target.value || undefined })} />
                   </label>
-                  <MediaThumb stop={s} />
                   <button
-                    className="btn btn-small"
-                    onClick={() => {
-                      mediaTarget.current = i
-                      fileRef.current?.click()
-                    }}
+                    type="button"
+                    className="chip"
+                    aria-pressed={s.kind === 'mountain'}
+                    onClick={() => toggleMountain(i)}
                   >
-                    <Icon name="image" /> {t('editor.stop.media.add')}
+                    <Icon name="mountain" /> {t('editor.stop.mountain')}
                   </button>
-                  {s.media && (
-                    <>
-                      <label className="small">
-                        <span className="muted">{t('editor.stop.media.date')} </span>
-                        <input
-                          type="date"
-                          value={s.media.takenAt ?? ''}
-                          onChange={(e) => patchStop(i, { media: { ...s.media!, takenAt: e.target.value || undefined } })}
-                        />
-                      </label>
-                      <button
-                        className="btn btn-small btn-ghost btn-danger"
-                        onClick={() => {
-                          deleteBlob(s.media!.blobId)
-                          patchStop(i, { media: undefined })
+                  {s.kind === 'mountain' && (
+                    <label className="small alt">
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        min={-500}
+                        max={9000}
+                        value={s.altitude ?? ''}
+                        placeholder="—"
+                        aria-label={t('editor.stop.altitude')}
+                        onChange={(e) => {
+                          const n = e.target.valueAsNumber
+                          patchStop(i, { altitude: Number.isFinite(n) ? Math.max(-500, Math.min(9000, Math.round(n))) : undefined })
                         }}
-                      >
-                        {t('editor.stop.media.remove')}
-                      </button>
-                    </>
+                      />
+                      <span className="muted">m</span>
+                    </label>
+                  )}
+                </div>
+                <div className="gallery">
+                  {galleryOf(s).map((m) => (
+                    <MediaThumb key={m.blobId} item={m} label={t('editor.stop.media.remove')} onRemove={() => removeMedia(i, m.blobId)} />
+                  ))}
+                  {galleryOf(s).length < MAX_MEDIA_PER_STOP && (
+                    <button
+                      type="button"
+                      className={`media-add${galleryOf(s).length ? '' : ' wide'}`}
+                      onClick={() => {
+                        mediaTarget.current = i
+                        fileRef.current?.click()
+                      }}
+                    >
+                      <Icon name="image" />
+                      <span>{galleryOf(s).length ? t('editor.stop.media.more') : t('editor.stop.media.add')}</span>
+                    </button>
                   )}
                 </div>
               </div>
@@ -317,10 +371,11 @@ export default function Editor({ id, sheet }: { id: string; sheet?: 'preview' | 
           ref={fileRef}
           type="file"
           accept="image/*,video/*"
+          multiple
           hidden
           onChange={(e) => {
-            const f = e.target.files?.[0]
-            if (f) onMediaFile(f)
+            const fs = Array.from(e.target.files ?? [])
+            if (fs.length) onMediaFiles(fs)
             e.target.value = ''
           }}
         />

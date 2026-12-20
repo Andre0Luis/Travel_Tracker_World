@@ -90,7 +90,12 @@ async function shrinkVideo(file: File): Promise<{ blob: Blob; creation?: Date }>
   }
 }
 
+/** Fotos e vídeos acima disso são recusados antes de qualquer leitura. */
+export const MAX_MEDIA_BYTES = 2 * 1024 * 1024 * 1024
+
 export async function ingestMedia(file: File): Promise<IngestResult> {
+  if (file.size > MAX_MEDIA_BYTES) throw new Error('file too large')
+  if (!/^(image|video)\//.test(file.type)) throw new Error('not a photo or video')
   const blobId = newId()
   if (file.type.startsWith('image/')) {
     const [date, shrunk] = await Promise.all([photoDate(file), shrinkPhoto(file)])

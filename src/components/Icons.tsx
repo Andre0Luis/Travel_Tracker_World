@@ -32,6 +32,13 @@ const PATHS: Record<string, string> = {
   upload: 'M12 21V9M7 14l5-5 5 5M4 4h16',
   globe: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2c3 3 4 6.5 4 10s-1 7-4 10c-3-3-4-6.5-4-10s1-7 4-10z',
   plus: 'M12 5v14M5 12h14',
+  mountain: 'M3 20 9.5 8l3.5 6 2-3 6 9zM8 11.5l1.5 1.5 1.5-1.5',
+  info: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 16v-4M12 8h.01',
+  user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  filter: 'M3 5h18l-7 8v6l-4-2v-4z',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  logout: 'M15 4h4v16h-4M10 17l5-5-5-5M15 12H3',
+  external: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6',
 }
 
 export function Icon({ name, className = 'icon' }: { name: keyof typeof PATHS | string; className?: string }) {

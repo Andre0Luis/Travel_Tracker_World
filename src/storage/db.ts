@@ -1,5 +1,9 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { Trip } from '../model/types'
+import { galleryOf, migrateTrip, type Trip } from '../model/types'
+import { isMediaMime, isSafeId, sanitizeTrip } from '../model/sanitize'
+
+/** Backups maiores que isso são recusados (evita travar o aparelho). */
+export const MAX_BACKUP_BYTES = 1024 * 1024 * 1024
 
 interface TTWSchema extends DBSchema {
   trips: { key: string; value: Trip; indexes: { updatedAt: number } }
@@ -20,12 +24,13 @@ function db() {
 }
 
 export async function listTrips(): Promise<Trip[]> {
-  const all = await (await db()).getAll('trips')
+  const all = (await (await db()).getAll('trips')).map(migrateTrip)
   return all.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
 export async function getTrip(id: string): Promise<Trip | undefined> {
-  return (await db()).get('trips', id)
+  const t = await (await db()).get('trips', id)
+  return t && migrateTrip(t)
 }
 
 export async function saveTrip(trip: Trip): Promise<void> {
@@ -35,7 +40,7 @@ export async function saveTrip(trip: Trip): Promise<void> {
 export async function deleteTrip(trip: Trip): Promise<void> {
   const d = await db()
   const tx = d.transaction(['trips', 'blobs'], 'readwrite')
-  for (const s of trip.stops) if (s.media) await tx.objectStore('blobs').delete(s.media.blobId)
+  for (const s of trip.stops) for (const m of galleryOf(s)) await tx.objectStore('blobs').delete(m.blobId)
   await tx.objectStore('trips').delete(trip.id)
   await tx.done
 }
@@ -76,22 +81,29 @@ export async function exportBackup(): Promise<Blob> {
   const blobs: Backup['blobs'] = {}
   for (const t of trips)
     for (const s of t.stops)
-      if (s.media) {
-        const b = await getBlob(s.media.blobId)
-        if (b) blobs[s.media.blobId] = { type: b.type, data: await blobToBase64(b) }
+      for (const m of galleryOf(s)) {
+        const b = await getBlob(m.blobId)
+        if (b) blobs[m.blobId] = { type: b.type, data: await blobToBase64(b) }
       }
   const backup: Backup = { app: 'travel-tracker-world', version: 1, exportedAt: new Date().toISOString(), trips, blobs }
   return new Blob([JSON.stringify(backup)], { type: 'application/json' })
 }
 
 export async function importBackup(file: Blob): Promise<number> {
-  const data = JSON.parse(await file.text()) as Backup
-  if (data.app !== 'travel-tracker-world' || !Array.isArray(data.trips)) throw new Error('invalid backup')
-  for (const [id, b] of Object.entries(data.blobs ?? {})) {
+  if (file.size > MAX_BACKUP_BYTES) throw new Error('backup too large')
+  const data = JSON.parse(await file.text()) as Partial<Backup>
+  if (data?.app !== 'travel-tracker-world' || !Array.isArray(data.trips)) throw new Error('invalid backup')
+  const trips = data.trips.map(sanitizeTrip).filter((t): t is Trip => !!t)
+  if (!trips.length && data.trips.length) throw new Error('invalid backup')
+  // Só os arquivos que as viagens usam, e só fotos e vídeos.
+  const wanted = new Set(trips.flatMap((t) => t.stops.flatMap((s) => galleryOf(s).map((m) => m.blobId))))
+  const blobs = data.blobs && typeof data.blobs === 'object' ? data.blobs : {}
+  for (const [bid, b] of Object.entries(blobs)) {
+    if (!isSafeId(bid) || !wanted.has(bid) || !b || !isMediaMime(b.type) || typeof b.data !== 'string') continue
     const bin = Uint8Array.from(atob(b.data), (c) => c.charCodeAt(0))
-    await putBlob(id, new Blob([bin], { type: b.type }))
+    await putBlob(bid, new Blob([bin], { type: b.type }))
   }
   const d = await db()
-  for (const t of data.trips) await d.put('trips', t)
-  return data.trips.length
+  for (const t of trips) await d.put('trips', t)
+  return trips.length
 }

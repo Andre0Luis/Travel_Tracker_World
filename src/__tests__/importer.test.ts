@@ -103,3 +103,30 @@ describe('detecção de viagens', () => {
     expect(y.legs).toHaveLength(2)
   })
 })
+
+describe('filtros da importação', () => {
+  const day = 86_400_000
+  const mk = (start: number, days: number, legs: ('plane' | 'car')[], away = 1) => ({
+    stops: [
+      { coord: [0, 0] as [number, number], start, end: start, isHome: true },
+      ...Array.from({ length: away }, (_, i) => ({ coord: [1 + i, 1] as [number, number], start, end: start + days * day })),
+      { coord: [0, 0] as [number, number], start: start + days * day, end: start + days * day, isHome: true },
+    ],
+    legs,
+    start,
+    end: start + days * day,
+  })
+  const a = mk(Date.UTC(2024, 5, 1), 5, ['plane', 'plane'], 3)
+  const b = mk(Date.UTC(2026, 1, 1), 0.5, ['car', 'car'])
+
+  it('filtra por ano, dias, paradas e transporte', async () => {
+    const { passes, DEFAULT_FILTERS, yearsIn } = await import('../import/filters')
+    expect(yearsIn([a, b]).map((y) => y.year)).toEqual([2026, 2024])
+    expect(passes(a, DEFAULT_FILTERS) && passes(b, DEFAULT_FILTERS)).toBe(true)
+    expect(passes(b, { ...DEFAULT_FILTERS, years: [2024] })).toBe(false)
+    expect(passes(b, { ...DEFAULT_FILTERS, minDays: 1 })).toBe(false)
+    expect(passes(a, { ...DEFAULT_FILTERS, transport: 'ground' })).toBe(false)
+    expect(passes(b, { ...DEFAULT_FILTERS, transport: 'plane' })).toBe(false)
+    expect(passes(b, { ...DEFAULT_FILTERS, minStops: 2 })).toBe(false)
+  })
+})

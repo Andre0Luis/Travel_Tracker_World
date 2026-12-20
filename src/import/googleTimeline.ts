@@ -162,17 +162,31 @@ export function mergeTimelines(parts: TimelineData[]): TimelineData {
 }
 
 /** Lê um .json ou um .zip do Takeout (vários arquivos mensais). */
+/** Limites para um arquivo adulterado (ou uma "bomba zip") não travar o aparelho. */
+export const MAX_TIMELINE_BYTES = 600 * 1024 * 1024
+const MAX_ZIP_ENTRIES = 3000
+
 export async function readTimelineFile(file: File): Promise<TimelineData> {
+  if (file.size > MAX_TIMELINE_BYTES) throw new TimelineFormatError('file too large')
   const isZip = /\.zip$/i.test(file.name) || file.type.includes('zip')
   if (!isZip) return parseTimelineJson(JSON.parse(await file.text()))
   const { default: JSZip } = await import('jszip')
   const zip = await JSZip.loadAsync(file)
   const parts: TimelineData[] = []
   let lastError: unknown
-  const entries = Object.values(zip.files).filter((f) => !f.dir && /\.json$/i.test(f.name) && !/Records\.json$/i.test(f.name))
+  const entries = Object.values(zip.files)
+    .filter((f) => !f.dir && /\.json$/i.test(f.name) && !/Records\.json$/i.test(f.name))
+    .slice(0, MAX_ZIP_ENTRIES)
+  let total = 0
   for (const entry of entries) {
     try {
-      parts.push(parseTimelineJson(JSON.parse(await entry.async('string'))))
+      const text = await entry.async('string')
+      total += text.length
+      if (total > MAX_TIMELINE_BYTES) {
+        lastError = new TimelineFormatError('zip too large')
+        break
+      }
+      parts.push(parseTimelineJson(JSON.parse(text)))
     } catch (e) {
       lastError = e
     }

@@ -26,7 +26,14 @@ export interface FrameState {
   /** Paradas já alcançadas (o pino aparece). */
   reached: number
   /** Parada em destaque (nome grande), com opacidade e tempo local. */
-  focus?: { index: number; alpha: number; local: number; holdLength: number }
+  focus?: {
+    index: number
+    alpha: number
+    local: number
+    holdLength: number
+    /** Foto ou vídeo na tela agora: item da galeria, tempo dentro dele e opacidade. */
+    slide?: { item: number; local: number; alpha: number; count: number }
+  }
   /** Opacidade do título. */
   titleAlpha: number
 }
@@ -91,7 +98,13 @@ export function frameAt(tl: Timeline, tRaw: number): FrameState {
       const local = t - s.holdStart
       const fadeIn = easeOut(clamp01(local / 0.35))
       const fadeOut = 1 - clamp01((t - s.holdEnd) / 0.35)
-      focus = { index: i, alpha: Math.min(fadeIn, fadeOut), local, holdLength: len }
+      let slide: NonNullable<FrameState['focus']>['slide']
+      const sl = s.slides.find((x) => local >= x.start - 0.3 && local <= x.end + 0.12)
+      if (sl) {
+        const a = Math.min(clamp01((local - (sl.start - 0.3)) / 0.3), 1 - clamp01((local - sl.end) / 0.12))
+        slide = { item: sl.item, local: Math.max(0, local - sl.start), alpha: a, count: s.slides.length }
+      }
+      focus = { index: i, alpha: Math.min(fadeIn, fadeOut), local, holdLength: len, slide }
     }
   })
 

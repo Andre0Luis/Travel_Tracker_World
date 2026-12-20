@@ -3,11 +3,13 @@ import { useEffect, useState } from 'react'
 export type Route =
   | { name: 'home' }
   | { name: 'import' }
+  | { name: 'about' }
   | { name: 'editor'; id: string; sheet?: 'preview' | 'export' }
 
 export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean)
   if (parts[0] === 'import') return { name: 'import' }
+  if (parts[0] === 'about') return { name: 'about' }
   if (parts[0] === 'trip' && parts[1]) {
     const sheet = parts[2] === 'preview' || parts[2] === 'export' ? parts[2] : undefined
     return { name: 'editor', id: decodeURIComponent(parts[1]), sheet }
@@ -21,6 +23,8 @@ export function href(r: Route): string {
       return '#/'
     case 'import':
       return '#/import'
+    case 'about':
+      return '#/about'
     case 'editor':
       return `#/trip/${encodeURIComponent(r.id)}${r.sheet ? '/' + r.sheet : ''}`
   }

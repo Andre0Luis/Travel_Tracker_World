@@ -494,13 +494,77 @@ select.lang {
   padding: 6px 10px;
   font-size: 14px;
 }
+.gallery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
 .media-thumb {
-  width: 56px;
-  height: 70px;
-  border-radius: 8px;
-  object-fit: cover;
+  position: relative;
+  width: 64px;
+  height: 80px;
+  border-radius: 10px;
+  overflow: hidden;
   background: var(--surface-2);
+  flex: none;
+}
+.media-thumb img,
+.media-thumb video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
+}
+.media-thumb .badge-video {
+  position: absolute;
+  left: 5px;
+  bottom: 4px;
+  font-size: 10px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.media-thumb .remove {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(20, 33, 61, 0.72);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+.media-add {
+  width: 64px;
+  height: 80px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--line);
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.media-add:hover {
+  border-color: var(--route);
+  color: var(--route);
+}
+.meta .alt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.meta .alt input {
+  width: 78px;
 }
 .leg {
   display: flex;
@@ -568,6 +632,7 @@ select.lang {
   background: var(--bg);
   display: grid;
   grid-template-rows: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr);
   height: 100dvh;
 }
 .sheet .stage-wrap {
@@ -720,4 +785,161 @@ select.lang {
 .found .cities {
   font-size: 14px;
   color: var(--muted);
+}
+
+/* Filtros da importação */
+.filters {
+  padding: 0;
+  overflow: hidden;
+}
+.filters-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.filters-head .small {
+  margin-left: auto;
+}
+.filters-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 16px 16px;
+}
+.filters .chip {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.found-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.row-gap {
+  display: flex;
+  gap: 6px;
+}
+
+/* Assinatura */
+.site-footer {
+  margin-top: 40px;
+  padding: 24px 0 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.tagline {
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 13px;
+  color: var(--route);
+}
+.site-footer nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.site-footer a,
+.about a:not(.btn) {
+  color: var(--ocean);
+  text-decoration: none;
+  font-weight: 600;
+}
+.site-footer a:hover,
+.about a:not(.btn):hover {
+  text-decoration: underline;
+}
+
+/* Sobre */
+.about {
+  max-width: 680px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.about-hero {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0 8px;
+}
+.about-symbol {
+  width: 88px;
+}
+.about-hero h1 {
+  font-size: 26px;
+}
+.about-block {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.about-block h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+.about-block ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.about-block.author .btn {
+  align-self: flex-start;
+}
+.about-block.credits {
+  padding-top: 0;
+}
+.empty .btn {
+  margin-top: 16px;
+}
+
+.sheet-title {
+  font-size: 18px;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.footer-tools .privacy {
+  flex: 1 1 260px;
+}
+.stop .gallery {
+  padding-left: 38px;
+}
+.media-add.wide {
+  width: 100%;
+  height: 44px;
+  flex-direction: row;
+  font-size: 13px;
+  gap: 8px;
+}
+.stop .meta .chip {
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 13px;
 }
