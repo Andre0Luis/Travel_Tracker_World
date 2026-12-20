@@ -39,7 +39,8 @@ function SearchBox({ onPick }: { onPick: (p: Place) => void }) {
     return () => ctrl.abort()
   }, [dq, locale])
 
-  const current = state.q === dq && dq.length >= 2 ? state : undefined
+  // Só mostra resultados do texto que está na caixa (nunca os de uma busca anterior).
+  const current = state.q === dq && dq === q.trim() && dq.length >= 2 ? state : undefined
   const pick = (p: Place) => {
     onPick(p)
     setQ('')

@@ -32,6 +32,8 @@ export function createMap(o: StageOptions): MLMap {
     pixelRatio: o.pixelRatio,
     canvasContextAttributes: { preserveDrawingBuffer: o.preserveDrawingBuffer ?? false, antialias: true },
   })
+  // Atribuição recolhida (o "i" continua visível) para não cobrir a prévia.
+  map.once('load', () => o.container.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show'))
   let fellBack = false
   map.on('error', (e: unknown) => {
     const msg = String((e as { error?: Error }).error?.message ?? '')
