@@ -19,13 +19,27 @@ Cada parâmetro `p` é uma parada, na ordem da viagem. Dentro de cada parada, op
 
 Codifique espaços e acentos (URL encoding). Até 60 paradas.
 
-Exemplo (São Paulo → Pico Paraná de carro → volta):
+### Regras importantes para o assistente
 
-    https://travel-tracker-world.vercel.app/#/criar?titulo=Pico%20Paran%C3%A1&p=S%C3%A3o%20Paulo@-23.55,-46.63&p=Pico%20Paran%C3%A1@-25.251,-48.809%5E1877~car%232026-04-18&p=S%C3%A3o%20Paulo@-23.55,-46.63~car
+- Use SOMENTE os lugares que a pessoa descreveu, na ordem em que ela contou. Nunca acrescente paradas dos exemplos abaixo.
+- Se a pessoa saiu de casa e voltou, repita a cidade de casa no fim.
+- Prefira coordenadas reais de cada lugar. Na dúvida sobre qual lugar é (nomes iguais em países diferentes), pergunte à pessoa ou use o do país que ela mencionou.
+- Montanhas, picos e vulcões levam `^` com a altitude.
+- Entregue o link pronto para clicar e um resumo de uma linha das paradas.
 
-Exemplo com barco (Lago Atitlán, Guatemala):
+### Exemplos só de formato (não copie estas paradas)
 
-    https://travel-tracker-world.vercel.app/#/criar?titulo=Atitl%C3%A1n&p=Panajachel@14.741,-91.159&p=San%20Juan%20La%20Laguna@14.695,-91.288~boat&p=Panajachel@14.741,-91.159~boat
+Ida e volta de carro com uma montanha:
+
+    https://travel-tracker-world.vercel.app/#/criar?titulo=Exemplo&p=Cidade%20A@-10.0,-50.0&p=Montanha%20B@-11.0,-51.0%5E2000~car%232026-01-31&p=Cidade%20A@-10.0,-50.0~car
+
+Trecho de avião e depois de barco:
+
+    https://travel-tracker-world.vercel.app/#/criar?titulo=Exemplo&p=Cidade%20A@-10.0,-50.0&p=Cidade%20C@14.0,-90.0~plane&p=Ilha%20D@14.2,-90.3~boat
+
+## In English (short)
+
+Build `https://travel-tracker-world.vercel.app/#/criar?titulo=TITLE&p=STOP&p=STOP...` with one `p` per stop in travel order. Inside a stop: `Name@lat,lng`, then `^` or `^altitude` for mountains, `~transport` used to arrive (plane, car, van, bus, train, boat, bike, walk), `#YYYY-MM-DD`. URL-encode everything. Use only the places the person described; never copy the example stops.
 
 ## O que o app faz
 

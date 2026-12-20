@@ -127,8 +127,10 @@ describe('criar com IA e limite de mídia', () => {
     const p = aiPrompt('Fui ao Pico Paraná', 'https://x.app/', 'pt')
     expect(p).toContain('Viagem: Fui ao Pico Paraná')
     expect(p).toContain('https://x.app/#/criar?titulo=')
-    const ex = p.match(/Example: \S+#\/criar\?(\S+)/)![1]
+    const ex = p.match(/stops, use only the trip described above\): \S+#\/criar\?(\S+)/)![1]
     expect(parseMagicLink(ex)!.stops.length).toBe(3)
+    expect(p).toContain('https://x.app/llms.txt')
+    expect(p).not.toMatch(/Embu|Guatemala|Paran%C3%A1/)
   })
   it('3 fotos ou 1 vídeo', () => {
     const ph = (n: number): StopMedia => ({ blobId: 'p' + n, kind: 'photo', mime: 'image/jpeg' })

@@ -2444,3 +2444,11 @@ button.link {
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
 }
+
+.btn.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.ai-hint {
+  color: var(--route-strong);
+}
